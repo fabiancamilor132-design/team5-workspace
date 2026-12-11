@@ -1,6 +1,6 @@
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
 // Reemplaza este valor por tu Publishable Key / anon key real de Supabase (Settings > API Keys)
-const SUPABASE_PUBLISHABLE_KEY = "PON_AQUI_TU_PUBLISHABLE_KEY_DE_SUPABASE";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cpZwwPc4HuhuxjIchTRlhA_-jVxe_ev";
 
 const STATE_TABLE = "public.team5_state";
 const STATE_TABLE_NAME = "team5_state";
