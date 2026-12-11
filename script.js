@@ -1,4 +1,47 @@
-const STORAGE_KEY = "team5_workspace_v4";
+const STORAGE_KEY = "team5_workspace_v5";
+
+// CONFIGURA AQUÍ TU PROYECTO DE SUPABASE
+const SUPABASE_URL = "TU_SUPABASE_URL";
+const SUPABASE_ANON_KEY = "TU_SUPABASE_ANON_KEY";
+
+const supabaseClient =
+  window.supabase &&
+  SUPABASE_URL &&
+  !SUPABASE_URL.startsWith("TU_") &&
+  SUPABASE_ANON_KEY &&
+  !SUPABASE_ANON_KEY.startsWith("TU_")
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+    : null;
+
+const ROLE_PERMISSIONS = {
+  Administrador: {
+    canManageRoles: true,
+    canManageProjects: true,
+    canDeleteProjects: true,
+    canManageProductions: true,
+    canDeleteProductions: true,
+    canUploadExcel: true,
+    canManageActivitiesAndTasks: true
+  },
+  Leader: {
+    canManageRoles: false,
+    canManageProjects: true,
+    canDeleteProjects: false,
+    canManageProductions: true,
+    canDeleteProductions: false,
+    canUploadExcel: true,
+    canManageActivitiesAndTasks: true
+  },
+  Integrante: {
+    canManageRoles: false,
+    canManageProjects: false,
+    canDeleteProjects: false,
+    canManageProductions: false,
+    canDeleteProductions: false,
+    canUploadExcel: true,
+    canManageActivitiesAndTasks: true
+  }
+};
 
 const EXCEL_SLOTS = [
   { key: "fab", label: "Schedule de fab", required: true, hint: "Obligatorio — Programación de fabricación" },
@@ -11,18 +54,25 @@ const EXCEL_SLOTS = [
 const initialState = {
   activeTab: "proyectos",
   selectedProjectId: "proj-brickell",
+  currentUser: {
+    id: "default-admin",
+    usuario: "admin",
+    nombre: "Administrador General",
+    rol: "Administrador"
+  },
+  supabaseUsers: [],
   filters: {
     status: "ALL",
     owner: "ALL",
     search: ""
   },
   team: [
-    { id: "u1", name: "asilva", fullName: "Andrés Silva", role: "Jefe de Proyectos", area: "Proyectos" },
-    { id: "u2", name: "mrojas", fullName: "María Rojas", role: "Coordinadora de Producción", area: "Producción" },
-    { id: "u3", name: "cgarcia", fullName: "Carlos García", role: "Ingeniero Take Off", area: "Estimación / Take Off" },
-    { id: "u4", name: "lperez", fullName: "Laura Pérez", role: "Analista de Vidrios & Láminas", area: "Compras / Materiales" },
-    { id: "u5", name: "dmendoza", fullName: "Diego Mendoza", role: "Supervisor de Planta", area: "Fabricación" },
-    { id: "u6", name: "jtorres", fullName: "Juliana Torres", role: "Control de Calidad", area: "Calidad" }
+    { id: "u1", name: "asilva", fullName: "Andrés Silva", role: "Jefe de Proyectos", area: "Proyectos", rol: "Leader" },
+    { id: "u2", name: "mrojas", fullName: "María Rojas", role: "Coordinadora de Producción", area: "Producción", rol: "Leader" },
+    { id: "u3", name: "cgarcia", fullName: "Carlos García", role: "Ingeniero Take Off", area: "Estimación / Take Off", rol: "Integrante" },
+    { id: "u4", name: "lperez", fullName: "Laura Pérez", role: "Analista de Vidrios & Láminas", area: "Compras / Materiales", rol: "Integrante" },
+    { id: "u5", name: "dmendoza", fullName: "Diego Mendoza", role: "Supervisor de Planta", area: "Fabricación", rol: "Integrante" },
+    { id: "u6", name: "jtorres", fullName: "Juliana Torres", role: "Control de Calidad", area: "Calidad", rol: "Integrante" }
   ],
   projects: [
     {
@@ -125,6 +175,8 @@ function loadState() {
       ...base,
       ...parsed,
       activeTab: normalizedTab,
+      currentUser: parsed.currentUser || base.currentUser,
+      supabaseUsers: Array.isArray(parsed.supabaseUsers) ? parsed.supabaseUsers : [],
       projects,
       team: Array.isArray(parsed.team) && parsed.team.length ? parsed.team : base.team,
       filters: { ...base.filters, ...(parsed.filters || {}) }
@@ -139,6 +191,7 @@ let state = loadState();
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   renderSidebar();
+  renderSessionHeader();
 }
 
 function showToast(msg) {
@@ -147,6 +200,170 @@ function showToast(msg) {
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => el.classList.add("hidden"), 2800);
+}
+
+function getCurrentUser() {
+  return state.currentUser || initialState.currentUser;
+}
+
+function hasPermission(permKey) {
+  const user = getCurrentUser();
+  const perms = ROLE_PERMISSIONS[user.rol] || ROLE_PERMISSIONS.Integrante;
+  return Boolean(perms[permKey]);
+}
+
+function renderSessionHeader() {
+  const u = getCurrentUser();
+  const userBadge = document.getElementById("currentUserBadge");
+  const roleBadge = document.getElementById("currentRoleBadge");
+  if (userBadge) userBadge.textContent = `${u.usuario} (${u.nombre})`;
+  if (roleBadge) roleBadge.textContent = `Rol: ${u.rol}`;
+}
+
+function getAvailableUsers() {
+  if (Array.isArray(state.supabaseUsers) && state.supabaseUsers.length > 0) {
+    return state.supabaseUsers;
+  }
+  return (state.team || []).map((m, i) => ({
+    id: m.id || `u-${i}`,
+    usuario: m.name,
+    nombre: m.fullName,
+    rol: m.rol || (i === 0 ? "Leader" : "Integrante"),
+    activo: true
+  }));
+}
+
+async function fetchSupabaseUsers(silent = true) {
+  if (!supabaseClient) {
+    if (!silent) showToast("Modo local: configura SUPABASE_URL y SUPABASE_ANON_KEY para leer de Supabase.");
+    return getAvailableUsers();
+  }
+
+  const { data, error } = await supabaseClient
+    .from("usuarios")
+    .select("id, usuario, nombre, rol, activo")
+    .eq("activo", true)
+    .order("nombre", { ascending: true });
+
+  if (error) {
+    console.error("Error consultando usuarios en Supabase:", error.message);
+    if (!silent) showToast("Error cargando usuarios desde Supabase.");
+    return getAvailableUsers();
+  }
+
+  state.supabaseUsers = data || [];
+  if (state.currentUser) {
+    const match = state.supabaseUsers.find(
+      u => String(u.id) === String(state.currentUser.id) || u.usuario === state.currentUser.usuario
+    );
+    if (match) {
+      state.currentUser = {
+        id: match.id,
+        usuario: match.usuario,
+        nombre: match.nombre,
+        rol: match.rol || "Integrante"
+      };
+    }
+  }
+  saveState();
+  return state.supabaseUsers;
+}
+
+async function openLogoutAndSwitchUserModal() {
+  if (supabaseClient?.auth) {
+    try {
+      await supabaseClient.auth.signOut();
+    } catch (_) {}
+  }
+
+  openModal(`
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-white">Cerrar sesión / Cambiar de usuario</h3>
+        <p class="text-xs text-slate-400">Selecciona uno de los usuarios disponibles en Supabase para continuar.</p>
+      </div>
+      <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <div id="switchUserList" class="space-y-2 py-2">
+      <div class="text-xs text-slate-400">Cargando usuarios...</div>
+    </div>
+  `);
+
+  const users = await fetchSupabaseUsers(true);
+  const container = document.getElementById("switchUserList");
+  if (!container) return;
+
+  const list = users.length
+    ? users
+    : [initialState.currentUser, ...getAvailableUsers()];
+
+  container.innerHTML = list.map(u => {
+    const isCurrent = getCurrentUser().usuario === u.usuario;
+    return `
+      <div class="panel-2 p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-bold text-white">
+            ${escapeHtml(u.usuario)}
+            <span class="text-xs font-normal text-slate-400">(${escapeHtml(u.nombre)})</span>
+          </div>
+          <div class="text-xs text-sky-300 mt-0.5">Rol: <strong>${escapeHtml(u.rol || "Integrante")}</strong></div>
+        </div>
+        <button onclick='switchActiveUser(${JSON.stringify(u).replaceAll("'", "&#39;")})' class="px-3.5 py-1.5 rounded-lg ${isCurrent ? "bg-emerald-500 text-slate-950" : "bg-sky-500 hover:bg-sky-400 text-slate-950"} font-semibold text-xs">
+          ${isCurrent ? "Activo" : "Ingresar"}
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+function switchActiveUser(userObj) {
+  state.currentUser = {
+    id: userObj.id,
+    usuario: userObj.usuario,
+    nombre: userObj.nombre,
+    rol: userObj.rol || "Integrante"
+  };
+  saveState();
+  closeModal();
+  renderWorkspace();
+  showToast(`Sesión activa: ${state.currentUser.usuario} (${state.currentUser.rol}).`);
+}
+
+async function assignUserRole(userId, newRole) {
+  if (!hasPermission("canManageRoles")) {
+    showToast("Solo el rol Administrador puede asignar o cambiar roles.");
+    renderWorkspace();
+    return;
+  }
+
+  if (supabaseClient && !String(userId).startsWith("u-") && String(userId) !== "default-admin") {
+    const { error } = await supabaseClient
+      .from("usuarios")
+      .update({ rol: newRole })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("Error actualizando rol en Supabase:", error.message);
+      showToast("No se pudo actualizar el rol en Supabase.");
+      renderWorkspace();
+      return;
+    }
+  }
+
+  state.supabaseUsers = (state.supabaseUsers || []).map(u =>
+    String(u.id) === String(userId) ? { ...u, rol: newRole } : u
+  );
+  state.team = (state.team || []).map(m =>
+    String(m.id) === String(userId) ? { ...m, rol: newRole } : m
+  );
+
+  if (state.currentUser && String(state.currentUser.id) === String(userId)) {
+    state.currentUser.rol = newRole;
+  }
+
+  saveState();
+  renderWorkspace();
+  showToast(`Rol actualizado a ${newRole}.`);
 }
 
 function getSelectedProject() {
@@ -247,7 +464,7 @@ function renderSidebar() {
   const totalActivities = state.projects.reduce((acc, p) => acc + (p.activities?.length || 0), 0);
   const totalProductions = state.projects.reduce((acc, p) => acc + (p.productions?.length || 0), 0);
   const totalTakeOffItems = state.projects.reduce((acc, p) => acc + (p.takeOffFile?.rowsCount || 0), 0);
-  const totalMembers = state.team.length;
+  const totalMembers = getAvailableUsers().length;
 
   const cards = [
     { label: "Proyectos", value: totalProjects, action: () => jumpToProjectBlock(null, "sec-resumen-proyecto") },
@@ -269,8 +486,9 @@ function renderSidebar() {
 
   const ownerSelect = document.getElementById("filterOwner");
   const currentOwnerVal = state.filters.owner;
+  const users = getAvailableUsers();
   ownerSelect.innerHTML = `<option value="ALL">Todo el equipo</option>` +
-    state.team.map(m => `<option value="${m.name}" ${currentOwnerVal === m.name ? "selected" : ""}>${m.name} (${m.fullName})</option>`).join("");
+    users.map(m => `<option value="${m.usuario}" ${currentOwnerVal === m.usuario ? "selected" : ""}>${m.usuario} (${m.nombre})</option>`).join("");
 
   document.getElementById("filterStatus").value = state.filters.status;
   document.getElementById("filterSearch").value = state.filters.search;
@@ -312,6 +530,8 @@ function renderWorkspace() {
 function renderProyectosView() {
   const filteredProjects = state.projects.filter(matchesFilterProject);
   const proj = getSelectedProject();
+  const canManageProj = hasPermission("canManageProjects");
+  const canDeleteProj = hasPermission("canDeleteProjects");
 
   const projectCardsHtml = filteredProjects.length
     ? filteredProjects.map(p => {
@@ -339,12 +559,8 @@ function renderProyectosView() {
               <span class="px-2 py-0.5 rounded bg-slate-800/90">${toCount} Take Off</span>
             </div>
             <div class="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80" onclick="event.stopPropagation()">
-              <button onclick="openProjectModal('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">
-                Editar
-              </button>
-              <button onclick="deleteProject('${p.id}')" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-xs font-medium text-rose-300">
-                Eliminar
-              </button>
+              ${canManageProj ? `<button onclick="openProjectModal('${p.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200">Editar</button>` : ""}
+              ${canDeleteProj ? `<button onclick="deleteProject('${p.id}')" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-xs font-medium text-rose-300">Eliminar</button>` : ""}
             </div>
           </div>
         `;
@@ -366,9 +582,11 @@ function renderProyectosView() {
             Selecciona un proyecto para ver y gestionar sus secciones una debajo de otra: <strong>Resumen del Proyecto</strong>, <strong>Take Off (Excel)</strong>, <strong>Producciones</strong>, <strong>Actividades</strong> y <strong>Tareas</strong>.
           </p>
         </div>
-        <button onclick="openProjectModal(null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
-          + Nuevo Proyecto
-        </button>
+        ${canManageProj ? `
+          <button onclick="openProjectModal(null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+            + Nuevo Proyecto
+          </button>
+        ` : ""}
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -477,6 +695,7 @@ function renderProjectSummaryContent(proj) {
   const doneActs = acts.filter(a => a.status === "Completado").length;
   const doneTasks = tasks.filter(t => t.status === "Completado").length;
   const schedules = getScheduleSummariesForProject(proj);
+  const canManageProd = hasPermission("canManageProductions");
 
   const prodSummaryRows = prods.length
     ? prods.map(pr => {
@@ -494,9 +713,11 @@ function renderProjectSummaryContent(proj) {
             <td class="py-3 px-3">${renderExcelChip("General", ex.general, false)}</td>
             <td class="py-3 px-3 text-right">
               <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-xs font-semibold">${uploadedCount}/5 Excels</span>
-              <button onclick="openProductionModal('${proj.id}', '${pr.id}')" class="ml-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
-                Gestionar
-              </button>
+              ${canManageProd ? `
+                <button onclick="openProductionModal('${proj.id}', '${pr.id}')" class="ml-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700">
+                  Gestionar
+                </button>
+              ` : ""}
             </td>
           </tr>
         `;
@@ -552,9 +773,11 @@ function renderProjectSummaryContent(proj) {
             <h3 class="text-sm font-bold text-white">Resumen por Producción (Estado de Excels)</h3>
             <p class="text-xs text-slate-400">Control de N° Pedido, Oferta, Fecha de Producción y archivos Excel.</p>
           </div>
-          <button onclick="openProductionModal('${proj.id}', null)" class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
-            + Nueva Producción
-          </button>
+          ${canManageProd ? `
+            <button onclick="openProductionModal('${proj.id}', null)" class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+              + Nueva Producción
+            </button>
+          ` : ""}
         </div>
 
         <div class="overflow-x-auto panel-2">
@@ -591,6 +814,7 @@ function renderExcelChip(label, data, isReq) {
 
 function renderProjectTakeOffContent(proj) {
   const to = proj.takeOffFile;
+  const canUpload = hasPermission("canUploadExcel");
   return `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -598,10 +822,12 @@ function renderProjectTakeOffContent(proj) {
           <h3 class="text-base font-bold text-white">Take Off (Excel) — ${escapeHtml(proj.name)}</h3>
           <p class="text-xs text-slate-400">Carga o actualiza aquí el archivo Excel (.xlsx / .xls / .csv) correspondiente al Take Off de este proyecto.</p>
         </div>
-        <label class="cursor-pointer px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
-          Ingresar Excel Take Off
-          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProjectTakeOffUpload('${proj.id}', this)" />
-        </label>
+        ${canUpload ? `
+          <label class="cursor-pointer px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+            Ingresar Excel Take Off
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProjectTakeOffUpload('${proj.id}', this)" />
+          </label>
+        ` : ""}
       </div>
 
       ${to ? `
@@ -659,6 +885,7 @@ function renderProjectTakeOffContent(proj) {
 
 function renderProjectProductionsContent(proj) {
   const prods = proj.productions || [];
+  const canManageProd = hasPermission("canManageProductions");
   return `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -666,9 +893,11 @@ function renderProjectProductionsContent(proj) {
           <h3 class="text-base font-bold text-white">Producciones — ${escapeHtml(proj.name)}</h3>
           <p class="text-xs text-slate-400">Cada producción contiene Número de Pedido, Oferta, Fecha de Producción y carga de archivos Excel.</p>
         </div>
-        <button onclick="openProductionModal('${proj.id}', null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
-          + Agregar Producción
-        </button>
+        ${canManageProd ? `
+          <button onclick="openProductionModal('${proj.id}', null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+            + Agregar Producción
+          </button>
+        ` : ""}
       </div>
 
       ${prods.length ? prods.map(pr => renderProductionCard(proj.id, pr)).join("") : `
@@ -682,6 +911,10 @@ function renderProjectProductionsContent(proj) {
 
 function renderProductionCard(projectId, pr) {
   const ex = pr.excels || {};
+  const canManageProd = hasPermission("canManageProductions");
+  const canDeleteProd = hasPermission("canDeleteProductions");
+  const canUpload = hasPermission("canUploadExcel");
+
   return `
     <div class="panel-2 p-4 space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-800">
@@ -700,12 +933,8 @@ function renderProductionCard(projectId, pr) {
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="openProductionModal('${projectId}', '${pr.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">
-            Editar / Subir Excels
-          </button>
-          <button onclick="deleteProduction('${projectId}', '${pr.id}')" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-xs text-rose-300">
-            Eliminar
-          </button>
+          ${canManageProd ? `<button onclick="openProductionModal('${projectId}', '${pr.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">Editar / Subir Excels</button>` : ""}
+          ${canDeleteProd ? `<button onclick="deleteProduction('${projectId}', '${pr.id}')" class="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-xs text-rose-300">Eliminar</button>` : ""}
         </div>
       </div>
 
@@ -728,10 +957,12 @@ function renderProductionCard(projectId, pr) {
                   <div class="mt-2 text-[11px] text-slate-500">Sin archivo Excel</div>
                 `}
               </div>
-              <label class="cursor-pointer mt-1 inline-flex items-center justify-center px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 border border-slate-700 transition">
-                ${fileObj ? "Reemplazar .xlsx" : "Subir .xlsx"}
-                <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProductionExcelUpload('${projectId}', '${pr.id}', '${slot.key}', this)" />
-              </label>
+              ${canUpload ? `
+                <label class="cursor-pointer mt-1 inline-flex items-center justify-center px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-200 border border-slate-700 transition">
+                  ${fileObj ? "Reemplazar .xlsx" : "Subir .xlsx"}
+                  <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProductionExcelUpload('${projectId}', '${pr.id}', '${slot.key}', this)" />
+                </label>
+              ` : ""}
             </div>
           `;
         }).join("")}
@@ -979,20 +1210,64 @@ function renderTareasView() {
 }
 
 function renderEquipoView() {
+  const users = getAvailableUsers();
+  const canEditRoles = hasPermission("canManageRoles");
+
   return `
-    <div class="panel p-6 space-y-4">
-      <div>
-        <h1 class="text-xl font-bold text-white">Equipo de Trabajo (${state.team.length} miembros)</h1>
-        <p class="text-xs text-slate-400">Miembros asignados a proyectos, producciones, take off, actividades y tareas.</p>
+    <div class="panel p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold text-white">Equipo de Trabajo y Roles (${users.length} usuarios)</h1>
+          <p class="text-xs text-slate-400">Usuarios cargados desde Supabase. Asigna roles de <strong>Administrador</strong>, <strong>Leader</strong> o <strong>Integrante</strong>.</p>
+        </div>
+        <button onclick="fetchSupabaseUsers(false).then(() => renderWorkspace())" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">
+          Recargar desde Supabase
+        </button>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-        ${state.team.map(m => `
-          <div class="panel-2 p-4">
-            <div class="font-bold text-sm text-white">${escapeHtml(m.name)} <span class="text-xs font-normal text-slate-400">(${escapeHtml(m.fullName)})</span></div>
-            <div class="text-xs text-sky-300 mt-1">${escapeHtml(m.role)}</div>
-            <div class="text-xs text-slate-400 mt-0.5">Área: ${escapeHtml(m.area)}</div>
-          </div>
-        `).join("")}
+
+      <div class="panel-2 p-4 space-y-3">
+        <div class="text-xs font-bold text-white">Asignación de Roles y Permisos</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-700/80 text-slate-400 bg-slate-900/60">
+                <th class="py-2 px-3">Usuario</th>
+                <th class="py-2 px-3">Nombre</th>
+                <th class="py-2 px-3">Rol</th>
+                <th class="py-2 px-3">Permisos</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${users.map(u => {
+                const rol = u.rol || "Integrante";
+                const permSummary =
+                  rol === "Administrador"
+                    ? "Total (Proyectos, Producciones, Excels, Tareas y Roles)"
+                    : rol === "Leader"
+                    ? "Proyectos, Producciones, Excels, Actividades y Tareas"
+                    : "Excels, Actividades y Tareas";
+                return `
+                  <tr class="border-b border-slate-800/70">
+                    <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(u.usuario)}</td>
+                    <td class="py-2.5 px-3 text-slate-300">${escapeHtml(u.nombre)}</td>
+                    <td class="py-2.5 px-3">
+                      <select
+                        ${canEditRoles ? "" : "disabled"}
+                        onchange="assignUserRole('${escapeAttr(String(u.id))}', this.value)"
+                        class="input-dark"
+                      >
+                        ${["Administrador", "Leader", "Integrante"].map(r =>
+                          `<option value="${r}" ${rol === r ? "selected" : ""}>${r}</option>`
+                        ).join("")}
+                      </select>
+                    </td>
+                    <td class="py-2.5 px-3 text-slate-400">${escapeHtml(permSummary)}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;
@@ -1085,9 +1360,14 @@ function closeModal() {
 }
 
 function openProjectModal(projectId) {
+  if (!hasPermission("canManageProjects")) {
+    showToast("Tu rol actual no tiene permiso para crear o editar proyectos.");
+    return;
+  }
   const existing = projectId ? state.projects.find(p => p.id === projectId) : null;
-  const ownerOptions = state.team.map(m =>
-    `<option value="${m.name}" ${(existing?.owner || "asilva") === m.name ? "selected" : ""}>${m.name} (${m.fullName})</option>`
+  const users = getAvailableUsers();
+  const ownerOptions = users.map(m =>
+    `<option value="${m.usuario}" ${(existing?.owner || users[0]?.usuario || "asilva") === m.usuario ? "selected" : ""}>${m.usuario} (${m.nombre})</option>`
   ).join("");
 
   openModal(`
@@ -1128,6 +1408,10 @@ function openProjectModal(projectId) {
 
 function saveProjectForm(e, projectId) {
   e.preventDefault();
+  if (!hasPermission("canManageProjects")) {
+    showToast("Sin permiso para guardar proyectos.");
+    return;
+  }
   const fd = new FormData(e.target);
   const name = fd.get("name").trim();
   const status = fd.get("status");
@@ -1165,6 +1449,10 @@ function saveProjectForm(e, projectId) {
 }
 
 function deleteProject(projectId) {
+  if (!hasPermission("canDeleteProjects")) {
+    showToast("Solo el rol Administrador puede eliminar proyectos.");
+    return;
+  }
   if (state.projects.length <= 1) {
     showToast("Debe existir al menos un proyecto en el espacio.");
     return;
@@ -1179,6 +1467,10 @@ function deleteProject(projectId) {
 }
 
 function openProductionModal(projectId, prodId) {
+  if (!hasPermission("canManageProductions")) {
+    showToast("Tu rol actual no tiene permiso para gestionar producciones.");
+    return;
+  }
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
   const existing = prodId ? (proj.productions || []).find(pr => pr.id === prodId) : null;
@@ -1241,6 +1533,10 @@ function openProductionModal(projectId, prodId) {
 
 async function saveProductionForm(e, projectId, prodId) {
   e.preventDefault();
+  if (!hasPermission("canManageProductions")) {
+    showToast("Sin permiso para guardar producciones.");
+    return;
+  }
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
   proj.productions = proj.productions || [];
@@ -1290,6 +1586,10 @@ async function saveProductionForm(e, projectId, prodId) {
 }
 
 function deleteProduction(projectId, prodId) {
+  if (!hasPermission("canDeleteProductions")) {
+    showToast("Solo el rol Administrador puede eliminar producciones.");
+    return;
+  }
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
   proj.productions = (proj.productions || []).filter(pr => pr.id !== prodId);
@@ -1299,6 +1599,10 @@ function deleteProduction(projectId, prodId) {
 }
 
 async function handleProductionExcelUpload(projectId, prodId, slotKey, inputEl) {
+  if (!hasPermission("canUploadExcel")) {
+    showToast("Sin permiso para subir archivos Excel.");
+    return;
+  }
   if (!inputEl.files || !inputEl.files[0]) return;
   const proj = state.projects.find(p => p.id === projectId);
   const prod = proj?.productions?.find(pr => pr.id === prodId);
@@ -1314,6 +1618,10 @@ async function handleProductionExcelUpload(projectId, prodId, slotKey, inputEl) 
 }
 
 async function handleProjectTakeOffUpload(projectId, inputEl) {
+  if (!hasPermission("canUploadExcel")) {
+    showToast("Sin permiso para subir Take Off.");
+    return;
+  }
   if (!inputEl.files || !inputEl.files[0]) return;
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
@@ -1335,7 +1643,7 @@ async function handleProjectTakeOffUpload(projectId, inputEl) {
     fileName: parsed.fileName,
     sheetName: parsed.sheetName,
     uploadedAt: parsed.uploadedAt,
-    uploadedBy: "admin",
+    uploadedBy: getCurrentUser().usuario,
     rowsCount: parsed.rowsCount > 0 ? parsed.rowsCount : Math.max(1, mappedItems.length),
     items: mappedItems
   };
@@ -1348,6 +1656,7 @@ async function handleProjectTakeOffUpload(projectId, inputEl) {
 function openActivityModal(projectId) {
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
+  const users = getAvailableUsers();
   openModal(`
     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
       <h3 class="text-base font-bold text-white">Nueva Actividad en ${escapeHtml(proj.name)}</h3>
@@ -1362,7 +1671,7 @@ function openActivityModal(projectId) {
         <div>
           <label class="block text-xs text-slate-400 mb-1">Responsable</label>
           <select name="owner" class="input-dark">
-            ${state.team.map(m => `<option value="${m.name}">${m.name} (${m.fullName})</option>`).join("")}
+            ${users.map(m => `<option value="${m.usuario}">${m.usuario} (${m.nombre})</option>`).join("")}
           </select>
         </div>
         <div>
@@ -1420,6 +1729,7 @@ function deleteActivity(projectId, actId) {
 function openProjectTaskModal(projectId) {
   const proj = state.projects.find(p => p.id === projectId);
   if (!proj) return;
+  const users = getAvailableUsers();
   openModal(`
     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
       <h3 class="text-base font-bold text-white">Nueva Tarea en ${escapeHtml(proj.name)}</h3>
@@ -1434,7 +1744,7 @@ function openProjectTaskModal(projectId) {
         <div>
           <label class="block text-xs text-slate-400 mb-1">Responsable</label>
           <select name="owner" class="input-dark">
-            ${state.team.map(m => `<option value="${m.name}">${m.name} (${m.fullName})</option>`).join("")}
+            ${users.map(m => `<option value="${m.usuario}">${m.usuario} (${m.nombre})</option>`).join("")}
           </select>
         </div>
         <div>
@@ -1534,10 +1844,12 @@ document.getElementById("btnClearFilters").addEventListener("click", () => {
   showToast("Filtros limpiados.");
 });
 
-document.getElementById("btnSyncNow").addEventListener("click", () => {
+document.getElementById("btnSyncNow").addEventListener("click", async () => {
+  await fetchSupabaseUsers(false);
   saveState();
   document.getElementById("syncTimestamp").textContent = "Sincronizado: " + new Date().toLocaleTimeString();
-  showToast("Estado local sincronizado.");
+  renderWorkspace();
+  showToast("Usuarios y estado sincronizados.");
 });
 
 document.getElementById("btnResetDemo").addEventListener("click", () => {
@@ -1547,8 +1859,11 @@ document.getElementById("btnResetDemo").addEventListener("click", () => {
   showToast("Datos iniciales restaurados.");
 });
 
-document.getElementById("btnLogout")?.addEventListener("click", () => {
-  showToast("Modo local activo: no hay sesión remota que cerrar.");
-});
+document.getElementById("btnLogout")?.addEventListener("click", openLogoutAndSwitchUserModal);
 
+renderSessionHeader();
 switchTab(state.activeTab || "proyectos");
+fetchSupabaseUsers(true).then(() => {
+  renderSessionHeader();
+  renderWorkspace();
+});
