@@ -17,21 +17,25 @@
       --accent: #0ea5e9;
       --accent-hover: #0284c7;
     }
+
     body {
       background-color: var(--bg-main);
       color: var(--text-main);
       font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+
     .panel {
       background-color: var(--bg-card);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
     }
+
     .panel-2 {
       background-color: var(--bg-card-2);
       border: 1px solid var(--border-subtle);
       border-radius: 10px;
     }
+
     .nav-btn {
       padding: 6px 12px;
       border-radius: 8px;
@@ -41,30 +45,36 @@
       transition: all 0.15s ease;
       white-space: nowrap;
     }
+
     .nav-btn:hover {
       background-color: rgba(255, 255, 255, 0.06);
       color: #fff;
     }
+
     .nav-btn.active {
       background-color: #1e293b;
       color: #fff;
       border: 1px solid #334155;
     }
+
     .badge-ok {
       background-color: rgba(16, 185, 129, 0.15);
       color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.35);
     }
+
     .badge-opt {
       background-color: rgba(148, 163, 184, 0.12);
       color: #94a3b8;
       border: 1px solid rgba(148, 163, 184, 0.25);
     }
+
     .badge-req {
       background-color: rgba(14, 165, 233, 0.15);
       color: #38bdf8;
       border: 1px solid rgba(14, 165, 233, 0.35);
     }
+
     .input-dark {
       background-color: #091120;
       border: 1px solid #243554;
@@ -74,15 +84,30 @@
       font-size: 0.875rem;
       width: 100%;
     }
+
     .input-dark:focus {
       outline: none;
       border-color: #0ea5e9;
       box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
     }
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #070d19; }
-    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #070d19;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -101,14 +126,11 @@
         </div>
       </div>
 
-      <!-- Navigation -->
+      <!-- Navigation: Actividades, Producciones and Take Off live inside Proyectos -->
       <nav id="topNav" class="flex items-center gap-1 overflow-x-auto py-1">
         <button data-tab="resumen" class="nav-btn">Resumen</button>
         <button data-tab="proyectos" class="nav-btn active">Proyectos</button>
         <button data-tab="tareas" class="nav-btn">Tareas</button>
-        <button data-tab="actividades" class="nav-btn">Actividades</button>
-        <button data-tab="producciones" class="nav-btn">Producciones</button>
-        <button data-tab="takeoff" class="nav-btn">Take Off</button>
         <button data-tab="equipo" class="nav-btn">Equipo</button>
         <button data-tab="reportes" class="nav-btn">Reportes / Excel</button>
       </nav>
@@ -199,7 +221,7 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-sky-500 text-slate-950 font-semibold text-xs shadow-lg"></div>
 
   <script>
-    const STORAGE_KEY = "team5_workspace_v2";
+    const STORAGE_KEY = "team5_workspace_v3";
 
     const EXCEL_SLOTS = [
       { key: "fab", label: "Schedule de fab", required: true, hint: "Obligatorio — Programación de fabricación" },
@@ -300,9 +322,13 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(initialState);
         const parsed = JSON.parse(raw);
+        const normalizedTab = ["actividades", "producciones", "takeoff"].includes(parsed.activeTab)
+          ? "proyectos"
+          : (parsed.activeTab || "proyectos");
         return {
           ...structuredClone(initialState),
           ...parsed,
+          activeTab: normalizedTab,
           filters: { ...structuredClone(initialState.filters), ...(parsed.filters || {}) }
         };
       } catch (e) {
@@ -346,7 +372,6 @@
       return true;
     }
 
-    // Parse real Excel (.xlsx/.xls/.csv) via SheetJS, or build realistic metadata if browser cannot parse
     function parseUploadedExcelFile(file, slotLabel) {
       return new Promise((resolve) => {
         const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
@@ -360,7 +385,6 @@
             const jsonRows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
             const rowCount = jsonRows.length;
 
-            // Try summing numeric columns if present
             let sumNum = 0;
             jsonRows.forEach(r => {
               Object.values(r).forEach(val => {
@@ -418,16 +442,18 @@
       const totalMembers = state.team.length;
 
       const cards = [
-        { label: "Proyectos", value: totalProjects, tab: "proyectos" },
-        { label: "Tareas activas", value: activeTasks, tab: "tareas" },
-        { label: "Actividades", value: totalActivities, tab: "actividades" },
-        { label: "Producciones", value: totalProductions, tab: "producciones" },
-        { label: "Take Off items", value: totalTakeOffItems, tab: "takeoff" },
-        { label: "Miembros", value: totalMembers, tab: "equipo" }
+        { label: "Proyectos", value: totalProjects, action: () => openProjectSection(null, "resumen_proyecto") },
+        { label: "Tareas activas", value: activeTasks, action: () => switchTab("tareas") },
+        { label: "Actividades", value: totalActivities, action: () => openProjectSection(null, "actividades") },
+        { label: "Producciones", value: totalProductions, action: () => openProjectSection(null, "producciones") },
+        { label: "Take Off items", value: totalTakeOffItems, action: () => openProjectSection(null, "takeoff") },
+        { label: "Miembros", value: totalMembers, action: () => switchTab("equipo") }
       ];
 
-      document.getElementById("spaceStatsGrid").innerHTML = cards.map(c => `
-        <button onclick="switchTab('${c.tab}')" class="panel-2 p-3 text-left hover:border-sky-500/60 transition">
+      window._sidebarActions = cards.map(c => c.action);
+
+      document.getElementById("spaceStatsGrid").innerHTML = cards.map((c, idx) => `
+        <button onclick="window._sidebarActions[${idx}]()" class="panel-2 p-3 text-left hover:border-sky-500/60 transition">
           <div class="text-xs text-slate-400">${c.label}</div>
           <div class="text-2xl font-bold text-white mt-1">${c.value}</div>
         </button>
@@ -461,15 +487,6 @@
         case "resumen":
           container.innerHTML = renderResumenGeneralView();
           break;
-        case "producciones":
-          container.innerHTML = renderProduccionesGlobalView();
-          break;
-        case "takeoff":
-          container.innerHTML = renderTakeOffGlobalView();
-          break;
-        case "actividades":
-          container.innerHTML = renderActividadesGlobalView();
-          break;
         case "tareas":
           container.innerHTML = renderTareasView();
           break;
@@ -484,7 +501,6 @@
       }
     }
 
-    // 1. PROYECTOS VIEW (Includes Project Selector + Inside Project: Resumen por Proyecto, Producciones, Take Off Excel, Actividades)
     function renderProyectosView() {
       const filteredProjects = state.projects.filter(matchesFilterProject);
       const proj = getSelectedProject();
@@ -537,7 +553,7 @@
             <div>
               <h1 class="text-xl font-bold text-white">Proyectos del Equipo 5</h1>
               <p class="text-xs text-slate-400 mt-0.5">
-                Gestiona proyectos, su <strong>Take Off (Excel)</strong>, <strong>Actividades</strong>, <strong>Producciones</strong> y <strong>Resumen por Proyecto</strong>.
+                Cada proyecto integra su <strong>Resumen por Proyecto</strong>, <strong>Producciones</strong>, <strong>Take Off (Excel)</strong> y <strong>Actividades</strong>.
               </p>
             </div>
             <button onclick="openProjectModal(null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
@@ -594,7 +610,6 @@
       `;
     }
 
-    // RESUMEN POR PROYECTO + RESUMEN POR PRODUCCIÓN dentro del proyecto
     function renderProjectSummaryTab(proj) {
       const prods = proj.productions || [];
       const acts = proj.activities || [];
@@ -628,28 +643,26 @@
 
       return `
         <div class="space-y-6">
-          <!-- KPIs del Proyecto -->
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div class="panel-2 p-3.5">
               <div class="text-xs text-slate-400">Estado Proyecto</div>
               <div class="text-base font-bold text-sky-300 mt-1">${escapeHtml(proj.status)}</div>
             </div>
-            <div class="panel-2 p-3.5">
+            <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('takeoff')">
               <div class="text-xs text-slate-400">Take Off (Excel)</div>
               <div class="text-base font-bold text-white mt-1">${toFile ? `${toFile.rowsCount} ítems cargados` : "Sin Excel"}</div>
-              <div class="text-[11px] text-slate-400 truncate">${toFile ? escapeHtml(toFile.fileName) : "Pendiente de subir"}</div>
+              <div class="text-[11px] text-slate-400 truncate">${toFile ? escapeHtml(toFile.fileName) : "Clic para subir Excel"}</div>
             </div>
-            <div class="panel-2 p-3.5">
+            <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('actividades')">
               <div class="text-xs text-slate-400">Actividades Proyecto</div>
               <div class="text-base font-bold text-white mt-1">${doneActs} / ${acts.length} completadas</div>
             </div>
-            <div class="panel-2 p-3.5">
+            <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('producciones')">
               <div class="text-xs text-slate-400">Producciones</div>
               <div class="text-base font-bold text-white mt-1">${prods.length} registradas</div>
             </div>
           </div>
 
-          <!-- Resumen por Producción (Excels requeridos y opcionales) -->
           <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -693,7 +706,6 @@
         : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium badge-opt">Opcional (Vacío)</span>`;
     }
 
-    // PRODUCCIONES TAB INSIDE PROJECT
     function renderProjectProductionsTab(proj) {
       const prods = proj.productions || [];
       return `
@@ -746,7 +758,6 @@
             </div>
           </div>
 
-          <!-- 5 Excel Slots per Production -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
             ${EXCEL_SLOTS.map(slot => {
               const fileObj = ex[slot.key];
@@ -778,7 +789,6 @@
       `;
     }
 
-    // TAKE OFF TAB INSIDE PROJECT (Upload Excel directly inside project)
     function renderProjectTakeOffTab(proj) {
       const to = proj.takeOffFile;
       return `
@@ -847,7 +857,6 @@
       `;
     }
 
-    // ACTIVIDADES TAB INSIDE PROJECT
     function renderProjectActivitiesTab(proj) {
       const acts = proj.activities || [];
       return `
@@ -902,7 +911,6 @@
       `;
     }
 
-    // 2. RESUMEN GENERAL VIEW (Includes Espacio + Resumen por Proyecto + Resumen por Producción)
     function renderResumenGeneralView() {
       const allProds = [];
       state.projects.forEach(p => {
@@ -917,7 +925,6 @@
               <p class="text-xs text-slate-400 mt-0.5">Vista consolidada del espacio, cada proyecto y cada producción con sus archivos Excel.</p>
             </div>
 
-            <!-- Resumen por Proyecto -->
             <div class="space-y-2.5">
               <h2 class="text-sm font-bold text-sky-300">Resumen por Proyecto</h2>
               <div class="overflow-x-auto panel-2">
@@ -955,7 +962,6 @@
               </div>
             </div>
 
-            <!-- Resumen por Producción -->
             <div class="space-y-2.5">
               <h2 class="text-sm font-bold text-emerald-300">Resumen por Producción (Schedule Fab, Refuerzos, Láminas, Vidrios, General)</h2>
               <div class="overflow-x-auto panel-2">
@@ -994,49 +1000,6 @@
               </div>
             </div>
           </div>
-        </div>
-      `;
-    }
-
-    // OTHER TOP-BAR VIEWS (Linked seamlessly to Projects)
-    function renderProduccionesGlobalView() {
-      const proj = getSelectedProject();
-      return `
-        <div class="panel p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 class="text-xl font-bold text-white">Producciones por Proyecto</h1>
-              <p class="text-xs text-slate-400">Las producciones pertenecen a un proyecto y requieren N° Pedido, Oferta, Fecha de Producción y archivos Excel.</p>
-            </div>
-            ${proj ? `<button onclick="openProductionModal('${proj.id}', null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">+ Nueva Producción</button>` : ""}
-          </div>
-          ${proj ? renderProjectProductionsTab(proj) : ""}
-        </div>
-      `;
-    }
-
-    function renderTakeOffGlobalView() {
-      const proj = getSelectedProject();
-      return `
-        <div class="panel p-6 space-y-4">
-          <div>
-            <h1 class="text-xl font-bold text-white">Take Off (Carga de Excel en Proyecto)</h1>
-            <p class="text-xs text-slate-400">Selecciona o gestiona el archivo Excel de Take Off dentro de cada proyecto.</p>
-          </div>
-          ${proj ? renderProjectTakeOffTab(proj) : ""}
-        </div>
-      `;
-    }
-
-    function renderActividadesGlobalView() {
-      const proj = getSelectedProject();
-      return `
-        <div class="panel p-6 space-y-4">
-          <div>
-            <h1 class="text-xl font-bold text-white">Actividades del Proyecto</h1>
-            <p class="text-xs text-slate-400">Las actividades están organizadas dentro de cada proyecto.</p>
-          </div>
-          ${proj ? renderProjectActivitiesTab(proj) : ""}
         </div>
       `;
     }
@@ -1141,7 +1104,6 @@
       showToast("Excel exportado correctamente.");
     }
 
-    // ACTIONS & MODALS
     function selectProject(id) {
       state.selectedProjectId = id;
       saveState();
@@ -1155,7 +1117,7 @@
     }
 
     function openProjectSection(projectId, subTab) {
-      state.selectedProjectId = projectId;
+      if (projectId) state.selectedProjectId = projectId;
       state.projectSubTab = subTab;
       state.activeTab = "proyectos";
       saveState();
@@ -1269,7 +1231,6 @@
       showToast("Proyecto eliminado.");
     }
 
-    // PRODUCTION MODAL (Order Number, Offer, Production Date + All 5 Excel Uploads)
     function openProductionModal(projectId, prodId) {
       const proj = state.projects.find(p => p.id === projectId);
       if (!proj) return;
@@ -1569,7 +1530,6 @@
       return escapeHtml(str).replaceAll("'", "&#39;");
     }
 
-    // Event Listeners
     document.querySelectorAll("#topNav .nav-btn").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
@@ -1612,7 +1572,6 @@
       showToast("Datos iniciales restaurados.");
     });
 
-    // Initial render
     switchTab(state.activeTab || "proyectos");
   </script>
 </body>
