@@ -26,7 +26,7 @@
 
       <div class="login-fields">
         <label for="loginUser">Usuario</label>
-        <input type="text" id="loginUser" placeholder="Ej. asilva" autocomplete="username" required />
+        <input type="text" id="loginUser" placeholder="Ej. admin" autocomplete="username" required />
 
         <label for="loginPass">Contraseña</label>
         <input type="password" id="loginPass" placeholder="Tu contraseña" autocomplete="current-password" required />
@@ -34,17 +34,17 @@
         <button type="submit" class="btn primary" style="margin-top:0.5rem;">Entrar</button>
       </div>
 
-      <div id="loginError" class="error-msg" style="margin-top:0.6rem; color:#dc2626; font-size:0.88rem;"></div>
+      <div id="loginError" role="alert" style="margin-top:0.65rem; color:#fca5a5; font-size:0.86rem; min-height:1.1rem;"></div>
 
       <div class="login-hint">
         <strong>Acceso del equipo:</strong><br />
-        Usa tu usuario asignado (por ejemplo <code>asilva</code>) y tu contraseña.
+        Ingresa tu usuario asignado (por ejemplo <code>asilva</code>) y tu contraseña.
       </div>
     </form>
   </div>
 
-  <!-- APLICACIÓN PRINCIPAL (OCULTA HASTA INICIAR SESIÓN EN SUPABASE) -->
-  <div id="appShell" class="hidden" style="display: none;">
+  <!-- APLICACIÓN PRINCIPAL (OCULTA HASTA INICIAR SESIÓN) -->
+  <div id="appShell" class="hidden">
     <header class="topbar">
       <div class="brand">
         <div class="logo-mark" aria-hidden="true">T5</div>
@@ -536,7 +536,6 @@
     </main>
   </div>
 
-  <!-- SDK DE SUPABASE CARGADO ANTES DE script.js -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
 </body>
