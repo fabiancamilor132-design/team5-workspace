@@ -9,7 +9,63 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen">
+
+  <!-- PANTALLA DE INICIO DE SESIÓN (USUARIO Y CONTRASEÑA DESDE SUPABASE) -->
+  <div id="loginScreen" class="fixed inset-0 z-50 bg-[#070d19] flex items-center justify-center p-4">
+    <div class="panel w-full max-w-md p-6 sm:p-7 space-y-5 shadow-2xl">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-sky-500 flex items-center justify-center font-bold text-slate-950 text-base shadow-sm">
+          T5
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white leading-tight">TEAM 5 — Iniciar Sesión</h1>
+          <p class="text-xs text-slate-400">Ingresa tu usuario y contraseña registrados en Supabase</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginUsuario" class="block text-xs font-medium text-slate-300 mb-1.5">Usuario</label>
+          <input
+            id="loginUsuario"
+            name="usuario"
+            type="text"
+            autocomplete="username"
+            placeholder="Ej. mrojas o asilva"
+            required
+            class="input-dark"
+          />
+        </div>
+
+        <div>
+          <label for="loginPassword" class="block text-xs font-medium text-slate-300 mb-1.5">Contraseña</label>
+          <input
+            id="loginPassword"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="••••••••"
+            required
+            class="input-dark"
+          />
+        </div>
+
+        <div id="loginErrorMsg" class="text-xs text-rose-300 min-h-[18px]"></div>
+
+        <button
+          id="btnLoginSubmit"
+          type="submit"
+          class="w-full py-2.5 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition"
+        >
+          Ingresar al Espacio de Trabajo
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONTENEDOR PRINCIPAL DE LA APLICACIÓN -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col">
 
   <!-- TOP HEADER BAR -->
   <header class="border-b border-slate-800/90 bg-[#080f1e] sticky top-0 z-30">
@@ -110,6 +166,9 @@
     <section id="workspaceContent" class="lg:col-span-9 space-y-6"></section>
 
   </main>
+
+  </div>
+  <!-- /#appShell -->
 
   <!-- MODAL CONTAINER -->
   <div id="modalBackdrop" class="fixed inset-0 bg-black/75 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
