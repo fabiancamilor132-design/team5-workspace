@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICABLE";
+const SUPABASE_PUBLISHABLE_KEY = "lhrdwgrhzmeumtzywhqq";
 const TEAM5_STATE_ROW_ID = "main_workspace";
 
 const USER_ALIAS_TO_EMAIL = {
