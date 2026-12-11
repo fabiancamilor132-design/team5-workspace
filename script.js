@@ -1,3 +1,156 @@
+const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICABLE";
+const TEAM5_STATE_ROW_ID = "main_workspace";
+
+const USER_ALIAS_TO_EMAIL = {
+  admin: "admin@team5.local",
+  asilva: "asilva@team5.local",
+  lvelasquez: "lvelasquez@team5.local",
+  "david.zapata": "david.zapata@team5.local",
+  "valery.z": "valery.z@team5.local",
+  gcarmonat: "gcarmonat@team5.local"
+};
+
+const supabaseClient =
+  window.supabase && typeof window.supabase.createClient === "function"
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+    : null;
+
+function isSupabaseConfigured() {
+  return Boolean(
+    supabaseClient &&
+      SUPABASE_URL &&
+      SUPABASE_PUBLISHABLE_KEY &&
+      SUPABASE_PUBLISHABLE_KEY !== "PEGA_AQUI_TU_CLAVE_PUBLICABLE"
+  );
+}
+
+function resolveEmailFromAlias(rawUser) {
+  const clean = String(rawUser || "").trim().toLowerCase();
+  if (!clean) return "";
+  if (clean.includes("@")) return clean;
+  if (USER_ALIAS_TO_EMAIL[clean]) return USER_ALIAS_TO_EMAIL[clean];
+  const member = (typeof state !== "undefined" && Array.isArray(state.members))
+    ? state.members.find((m) => String(m.username || "").trim().toLowerCase() === clean)
+    : null;
+  return member ? `${clean}@team5.local` : "";
+}
+
+function resolveMemberFromSession(session) {
+  const email = String(session?.user?.email || "").trim().toLowerCase();
+  if (!email) return null;
+
+  const matchedByEmail = (state.members || []).find(
+    (m) => String(m.email || "").trim().toLowerCase() === email
+  );
+  if (matchedByEmail) return matchedByEmail;
+
+  const mappedAlias = Object.entries(USER_ALIAS_TO_EMAIL).find(
+    ([, mapped]) => String(mapped || "").trim().toLowerCase() === email
+  )?.[0];
+
+  const alias = mappedAlias || email.split("@")[0] || "";
+  const matchedByUser = (state.members || []).find(
+    (m) => String(m.username || "").trim().toLowerCase() === alias.toLowerCase()
+  );
+  if (matchedByUser) return matchedByUser;
+
+  const role = alias === "admin" ? "programador" : alias === "asilva" ? "lider" : "miembro";
+  return {
+    id: `u-supa-${alias || "user"}`,
+    name: alias ? alias.toUpperCase() : email,
+    position: role === "programador" ? "Programador / Administrador del Sistema" : role === "lider" ? "Líder de Proyecto" : "PROYECT",
+    username: alias || email,
+    email,
+    access: role,
+    assignedProjectIds: ["ALL"],
+    lastActiveAt: new Date().toISOString()
+  };
+}
+
+async function syncStateToCloud(snapshot) {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: new Error("Clave publicable de Supabase no configurada.") };
+  }
+
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  if (!sessionData?.session) {
+    return { ok: false, error: new Error("Sesión no iniciada en Supabase.") };
+  }
+
+  const payload = {
+    activeProjectId: snapshot.activeProjectId ?? null,
+    projectMinimized: Boolean(snapshot.projectMinimized),
+    noticesMinimized: Boolean(snapshot.noticesMinimized),
+    remindersMinimized: Boolean(snapshot.remindersMinimized),
+    editProjectOpen: Boolean(snapshot.editProjectOpen),
+    catalogOpen: Boolean(snapshot.catalogOpen),
+    takeOffOpen: Boolean(snapshot.takeOffOpen),
+    entryModalOpen: Boolean(snapshot.entryModalOpen),
+    inactivityThresholdHours: Number(snapshot.inactivityThresholdHours) || 24,
+    productions: Array.isArray(snapshot.productions) ? snapshot.productions : [],
+    projects: Array.isArray(snapshot.projects) ? snapshot.projects : [],
+    lessons: Array.isArray(snapshot.lessons) ? snapshot.lessons : [],
+    members: Array.isArray(snapshot.members) ? snapshot.members : [],
+    chat: Array.isArray(snapshot.chat) ? snapshot.chat : [],
+    activityLog: Array.isArray(snapshot.activityLog) ? snapshot.activityLog : []
+  };
+
+  const { error } = await supabaseClient
+    .from("team5_state")
+    .upsert(
+      {
+        id: TEAM5_STATE_ROW_ID,
+        payload,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: "id" }
+    );
+
+  if (error) return { ok: false, error };
+  return { ok: true, error: null };
+}
+
+async function loadStateFromCloud() {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: new Error("Clave publicable de Supabase no configurada.") };
+  }
+
+  const { data, error } = await supabaseClient
+    .from("team5_state")
+    .select("payload, updated_at")
+    .eq("id", TEAM5_STATE_ROW_ID)
+    .single();
+
+  if (error || !data || !data.payload || typeof data.payload !== "object") {
+    return { ok: false, error: error || new Error("No se encontró payload en team5_state.") };
+  }
+
+  const defaults = cloneDefaultState();
+  const p = data.payload;
+  const currentSessionUserId = state.currentUserId;
+
+  state = {
+    ...defaults,
+    ...p,
+    currentUserId: currentSessionUserId,
+    productions: Array.isArray(p.productions) && p.productions.length > 0 ? p.productions : defaults.productions,
+    projects: Array.isArray(p.projects) && p.projects.length > 0 ? p.projects : defaults.projects,
+    lessons: Array.isArray(p.lessons) ? p.lessons : defaults.lessons,
+    members: Array.isArray(p.members) && p.members.length > 0 ? p.members : defaults.members,
+    chat: Array.isArray(p.chat) ? p.chat : defaults.chat,
+    activityLog: Array.isArray(p.activityLog) ? p.activityLog : []
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignorar error de cuota local
+  }
+
+  return { ok: true, error: null };
+}
+
 const STORAGE_KEY = "team5_workspace_v23";
 
 const DEFAULT_COVER =
@@ -77,8 +230,7 @@ function cloneDefaultState() {
         name: "Programador (Tú)",
         position: "Programador / Administrador del Sistema",
         username: "admin",
-        password: "team5",
-        access: "programador",
+                access: "programador",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       },
@@ -87,8 +239,7 @@ function cloneDefaultState() {
         name: "ALDAIR SILVA",
         position: "Líder de Proyecto",
         username: "asilva",
-        password: "Db***2051***",
-        access: "lider",
+                access: "lider",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       },
@@ -97,8 +248,7 @@ function cloneDefaultState() {
         name: "LUIS VELASQUEZ",
         position: "PROYECT",
         username: "lvelasquez",
-        password: "123",
-        access: "miembro",
+                access: "miembro",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       },
@@ -107,8 +257,7 @@ function cloneDefaultState() {
         name: "DAVID ZAPATA",
         position: "PROYECT",
         username: "david.zapata",
-        password: "123",
-        access: "miembro",
+                access: "miembro",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       },
@@ -117,8 +266,7 @@ function cloneDefaultState() {
         name: "valery zabarain",
         position: "PROYECT",
         username: "valery.z",
-        password: "123",
-        access: "miembro",
+                access: "miembro",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       },
@@ -127,8 +275,7 @@ function cloneDefaultState() {
         name: "George Carmona",
         position: "PROYECT",
         username: "gcarmonat",
-        password: "123",
-        access: "miembro",
+                access: "miembro",
         assignedProjectIds: ["ALL"],
         lastActiveAt: null
       }
@@ -183,6 +330,11 @@ function saveState({ markSaved = true } = {}) {
       hasUnsavedChanges = false;
       renderSaveIndicator();
     }
+    syncStateToCloud(state).then(({ ok, error }) => {
+      if (!ok && error) {
+        console.warn("Sincronización diferida con Supabase:", error.message);
+      }
+    });
     return true;
   } catch {
     alert("Aviso: el volumen de datos supera el límite de almacenamiento local; algunos cambios podrían no persistir al recargar.");
@@ -211,10 +363,26 @@ function renderSaveIndicator() {
   }
 }
 
-document.getElementById("saveAllBtn")?.addEventListener("click", () => {
-  const ok = saveState({ markSaved: true });
-  if (ok) {
-    alert("Cambios guardados correctamente.");
+document.getElementById("saveAllBtn")?.addEventListener("click", async () => {
+  const btn = document.getElementById("saveAllBtn");
+  if (btn) btn.disabled = true;
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Continuar con sincronización en la nube
+  }
+
+  const cloudResult = await syncStateToCloud(state);
+  if (btn) btn.disabled = false;
+
+  hasUnsavedChanges = false;
+  renderSaveIndicator();
+
+  if (cloudResult.ok) {
+    alert("Cambios guardados y sincronizados en Supabase.");
+  } else {
+    alert("Cambios guardados localmente. Verifica tu clave publicable y sesión de Supabase para sincronizar en la nube.");
   }
 });
 
@@ -806,29 +974,55 @@ function renderTaskAssigneeOptions() {
   }
 }
 
-// LOGIN Y LOGOUT
-document.getElementById("loginForm")?.addEventListener("submit", (e) => {
+// LOGIN Y LOGOUT CON SUPABASE AUTH
+document.getElementById("loginForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const userInput = (document.getElementById("loginUser")?.value || "").trim().toLowerCase();
   const passInput = (document.getElementById("loginPass")?.value || "").trim();
+  const errEl = document.getElementById("loginError");
+  if (errEl) errEl.textContent = "";
 
-  const found = state.members.find(
-    (m) => String(m.username || "").trim().toLowerCase() === userInput && String(m.password || "") === passInput
-  );
-
-  if (!found) {
-    alert("Usuario o contraseña incorrectos.");
+  if (!isSupabaseConfigured()) {
+    const msg = "Configura primero tu clave publicable de Supabase en SUPABASE_PUBLISHABLE_KEY dentro de script.js.";
+    if (errEl) errEl.textContent = msg;
+    alert(msg);
     return;
   }
 
-  state.currentUserId = found.id;
+  const email = resolveEmailFromAlias(userInput);
+  if (!email) {
+    const msg = "Usuario no reconocido en el mapeo del equipo.";
+    if (errEl) errEl.textContent = msg;
+    alert(msg);
+    return;
+  }
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password: passInput
+  });
+
+  if (error || !data?.session) {
+    const msg = "Usuario o contraseña incorrectos.";
+    if (errEl) errEl.textContent = msg;
+    alert(msg);
+    return;
+  }
+
+  await loadStateFromCloud();
+  const found = resolveMemberFromSession(data.session);
+  if (found && !(state.members || []).some((m) => m.id === found.id)) {
+    state.members.push(found);
+  }
+
+  state.currentUserId = found ? found.id : null;
   state.activeProjectId = null;
   state.projectMinimized = false;
   state.editProjectOpen = false;
   state.catalogOpen = true;
-  touchUserActivity(found);
+  if (found) touchUserActivity(found);
 
-  if (found.access !== "programador") {
+  if (found && found.access !== "programador") {
     recordAction(`inició sesión (${formatRoleLabel(found.access)})`);
   }
 
@@ -837,10 +1031,13 @@ document.getElementById("loginForm")?.addEventListener("submit", (e) => {
   renderAll();
 });
 
-document.getElementById("logoutBtn")?.addEventListener("click", () => {
+document.getElementById("logoutBtn")?.addEventListener("click", async () => {
   if (hasUnsavedChanges) {
     const go = confirm("Tienes cambios sin guardar. ¿Deseas cerrar sesión de todas formas?");
     if (!go) return;
+  }
+  if (supabaseClient) {
+    await supabaseClient.auth.signOut();
   }
   state.currentUserId = null;
   state.activeProjectId = null;
@@ -1333,7 +1530,7 @@ function renderPermissionsTab() {
           <td><strong>${escapeHtml(m.name)}</strong></td>
           <td>${escapeHtml(m.position || "-")}</td>
           <td><code>${escapeHtml(m.username || "-")}</code></td>
-          <td><code>${escapeHtml(m.password || "-")}</code></td>
+          <td><code>••••••</code></td>
           <td><span class="badge" style="margin-left:0;">${formatRoleLabel(m.access)}</span></td>
           <td>${escapeHtml(projNames)}</td>
           <td>${deleteBtn}</td>
