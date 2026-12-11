@@ -6,6 +6,7 @@
   <title>TEAM 5 — Espacio de Trabajo Integral</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="min-h-screen flex flex-col">
@@ -33,12 +34,12 @@
         <button data-tab="reportes" class="nav-btn">Reportes / Excel</button>
       </nav>
 
-      <!-- User / Role -->
+      <!-- User / Role / Session -->
       <div class="flex items-center gap-2">
-        <span class="px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs font-medium text-slate-200">
+        <span id="currentUserBadge" class="px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-xs font-medium text-slate-200">
           admin (Administrador General)
         </span>
-        <span class="px-3 py-1.5 rounded-lg bg-sky-950/80 border border-sky-700/60 text-xs font-medium text-sky-300">
+        <span id="currentRoleBadge" class="px-3 py-1.5 rounded-lg bg-sky-950/80 border border-sky-700/60 text-xs font-medium text-sky-300">
           Rol: Administrador
         </span>
         <button id="btnLogout" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 transition">
@@ -91,7 +92,7 @@
       <section class="panel p-4 space-y-3">
         <h2 class="text-sm font-semibold text-white">Sincronización</h2>
         <p class="text-xs text-slate-400 leading-relaxed">
-          Modo local activo (revisar tabla <code class="text-sky-300">team5_state</code> o RLS).
+          Usuarios sincronizados desde tabla <code class="text-sky-300">usuarios</code> en Supabase + caché local.
         </p>
         <div id="syncTimestamp" class="text-[11px] text-slate-500">Última actualización: ahora</div>
         <div class="flex gap-2">
@@ -120,4 +121,3 @@
 
   <script src="script.js"></script>
 </body>
-</html>
