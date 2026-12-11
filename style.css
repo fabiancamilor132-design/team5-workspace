@@ -1,3 +1,7 @@
+/* =========================================
+   TEAM 5 – ESTILOS DEL WORKSPACE DE PROYECTOS
+   ========================================= */
+
 :root {
   --bg: #0b1220;
   --bg-elevated: #111b2e;
@@ -173,7 +177,7 @@ code {
 
 .login-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 430px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -253,8 +257,8 @@ code {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.85rem 1.5rem;
+  gap: 0.85rem;
+  padding: 0.8rem 1.4rem;
   background: rgba(17, 27, 46, 0.92);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
@@ -293,16 +297,16 @@ code {
 .main-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
 }
 
 .nav-tab {
-  padding: 0.5rem 0.9rem;
+  padding: 0.46rem 0.78rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -322,15 +326,15 @@ code {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.55rem;
   flex-wrap: wrap;
 }
 
 .user-badge,
 .role-badge {
-  padding: 0.32rem 0.7rem;
+  padding: 0.3rem 0.68rem;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -352,7 +356,7 @@ code {
   gap: 1.5rem;
   padding: 1.5rem;
   width: 100%;
-  max-width: 1440px;
+  max-width: 1480px;
   margin: 0 auto;
   flex: 1;
 }
@@ -403,6 +407,25 @@ code {
   font-size: 1.25rem;
   font-weight: 800;
   color: var(--text);
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.kpi-big {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--accent);
+  margin: 0.2rem 0;
+}
+
+.split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
 }
 
 .filter-group {
