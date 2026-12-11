@@ -1547,4 +1547,8 @@ document.getElementById("btnResetDemo").addEventListener("click", () => {
   showToast("Datos iniciales restaurados.");
 });
 
+document.getElementById("btnLogout")?.addEventListener("click", () => {
+  showToast("Modo local activo: no hay sesión remota que cerrar.");
+});
+
 switchTab(state.activeTab || "proyectos");
