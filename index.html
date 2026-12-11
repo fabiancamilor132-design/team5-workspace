@@ -16,7 +16,7 @@
         <div class="logo-mark">T5</div>
         <div>
           <div class="brand-title">TEAM 5</div>
-          <div class="brand-sub">Workspace de Proyectos, Actividades, Producciones y Take Off</div>
+          <div class="brand-sub">Workspace de Proyectos, Producciones, Take Off y Resumen</div>
         </div>
       </div>
 
@@ -58,9 +58,6 @@
         <button type="button" class="nav-tab active" data-view="resumenView">Resumen</button>
         <button type="button" class="nav-tab" data-view="projectsView">Proyectos</button>
         <button type="button" class="nav-tab" data-view="tasksView">Tareas</button>
-        <button type="button" class="nav-tab" data-view="activitiesView">Actividades</button>
-        <button type="button" class="nav-tab" data-view="productionsView">Producciones</button>
-        <button type="button" class="nav-tab" data-view="takeoffView">Take Off</button>
         <button type="button" class="nav-tab" data-view="teamView">Equipo</button>
         <button type="button" class="nav-tab" data-view="reportsView">Reportes / Excel</button>
       </nav>
@@ -82,20 +79,20 @@
               <span id="statTotalProjects" class="stat-value">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Tareas activas</span>
-              <span id="statActiveTasks" class="stat-value">0</span>
+              <span class="stat-label">Producciones</span>
+              <span id="statTotalProductions" class="stat-value">0</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">Actividades</span>
               <span id="statTotalActivities" class="stat-value">0</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">Producciones</span>
-              <span id="statTotalProductions" class="stat-value">0</span>
-            </div>
-            <div class="stat-box">
               <span class="stat-label">Take Off items</span>
               <span id="statTotalTakeoffs" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Tareas activas</span>
+              <span id="statActiveTasks" class="stat-value">0</span>
             </div>
             <div class="stat-box">
               <span class="stat-label">Miembros</span>
@@ -106,6 +103,13 @@
 
         <div class="sidebar-card">
           <h3>Filtros Rápidos</h3>
+          <div class="filter-group">
+            <label for="filterProject">Proyecto</label>
+            <select id="filterProject" class="form-control">
+              <option value="all">Todos los proyectos</option>
+            </select>
+          </div>
+
           <div class="filter-group">
             <label for="filterStatus">Estado</label>
             <select id="filterStatus" class="form-control">
@@ -131,7 +135,7 @@
 
           <div class="filter-group">
             <label for="searchWorkspace">Buscar</label>
-            <input id="searchWorkspace" type="text" class="form-control" placeholder="Buscar en todo el workspace..." />
+            <input id="searchWorkspace" type="text" class="form-control" placeholder="Buscar proyecto, pedido, oferta, take off..." />
           </div>
 
           <div class="sidebar-actions">
@@ -152,12 +156,18 @@
       <main class="workspace-container">
         <div id="workspaceBanner" class="workspace-banner" style="display: none;"></div>
 
-        <!-- VISTA 0: RESUMEN -->
+        <!-- VISTA 0: RESUMEN (GENERAL, POR PROYECTO Y POR PRODUCCIÓN) -->
         <section id="resumenView" class="workspace-view active">
           <div class="view-header">
             <div>
               <h1>Resumen Ejecutivo del Equipo 5</h1>
-              <p class="muted">Visión general de proyectos, tareas, actividades, producciones y take off.</p>
+              <p class="muted">Resumen general, resumen por proyecto y resumen detallado por producción (Take Off, Schedule Fab, Refuerzos, Láminas y Vidrios).</p>
+            </div>
+            <div class="filter-inline">
+              <label for="resumenProjectSelect" class="muted" style="font-size: 0.85rem;">Proyecto:</label>
+              <select id="resumenProjectSelect" class="form-control" style="min-width: 220px;">
+                <option value="all">Todos los proyectos</option>
+              </select>
             </div>
           </div>
 
@@ -168,14 +178,71 @@
               <p id="resumenTaskDetail" class="muted">0 de 0 completadas</p>
             </div>
             <div class="card">
-              <span class="stat-label">Producción acumulada</span>
-              <div id="resumenProductionUnits" class="kpi-big">0</div>
-              <p class="muted">Unidades / entregables registrados</p>
+              <span class="stat-label">Producciones registradas</span>
+              <div id="resumenProductionsCount" class="kpi-big">0</div>
+              <p id="resumenProductionUnits" class="muted">0 unidades acumuladas</p>
             </div>
             <div class="card">
               <span class="stat-label">Cantidad total Take Off</span>
               <div id="resumenTakeoffQty" class="kpi-big">0</div>
-              <p class="muted">Mediciones / cantidades cuantificadas</p>
+              <p class="muted">Mediciones / ítems cuantificados</p>
+            </div>
+            <div class="card">
+              <span class="stat-label">Archivos Excel cargados</span>
+              <div id="resumenExcelFilesCount" class="kpi-big">0</div>
+              <p class="muted">Schedule Fab, Refuerzos, Láminas, Vidrios y Take Off</p>
+            </div>
+          </div>
+
+          <!-- RESUMEN POR PROYECTO -->
+          <div class="card" style="margin-top: 1rem;">
+            <div class="card-header-row">
+              <h3>Resumen por Proyecto</h3>
+              <span class="muted" style="font-size: 0.82rem;">Incluye actividades del proyecto, producciones y take off</span>
+            </div>
+            <div class="table-wrapper" style="box-shadow: none; margin-top: 0.5rem;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Proyecto</th>
+                    <th>Responsable</th>
+                    <th>Actividades</th>
+                    <th>Producciones</th>
+                    <th>Take Off Ítems</th>
+                    <th>Cant. Take Off</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="resumenByProjectBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- RESUMEN POR PRODUCCIÓN -->
+          <div class="card" style="margin-top: 1rem;">
+            <div class="card-header-row">
+              <h3>Resumen por Producción</h3>
+              <span class="muted" style="font-size: 0.82rem;">Número de pedido, oferta, fecha y archivos Excel (Schedule Fab, Refuerzos, Láminas, Vidrios)</span>
+            </div>
+            <div class="table-wrapper" style="box-shadow: none; margin-top: 0.5rem;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Producción</th>
+                    <th>Proyecto</th>
+                    <th>N° Pedido</th>
+                    <th>Oferta</th>
+                    <th>Fecha Prod.</th>
+                    <th>Cant.</th>
+                    <th>Schedule Fab</th>
+                    <th>Refuerzos (Opc.)</th>
+                    <th>Láminas (Opc.)</th>
+                    <th>Vidrios (Opc.)</th>
+                    <th>Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="resumenByProductionBody"></tbody>
+              </table>
             </div>
           </div>
 
@@ -191,16 +258,17 @@
           </div>
         </section>
 
-        <!-- VISTA 1: PROYECTOS -->
+        <!-- VISTA 1: PROYECTOS (CON TAKE OFF EXCEL, ACTIVIDADES DENTRO DEL PROYECTO Y PRODUCCIONES CON EXCEL POR PRODUCCIÓN) -->
         <section id="projectsView" class="workspace-view" style="display: none;">
           <div class="view-header">
             <div>
               <h2>Proyectos del Equipo 5</h2>
-              <p class="muted">Gestiona los proyectos activos, avances y responsables del espacio de trabajo.</p>
+              <p class="muted">Cada proyecto contiene su <strong>Take Off (Excel)</strong>, sus <strong>Actividades</strong> internas y sus <strong>Producciones</strong> (con N° Pedido, Oferta, Fecha y Excels opcionales/requeridos).</p>
             </div>
             <button id="openNewProjectModalBtn" type="button" class="btn btn-primary">+ Nuevo Proyecto</button>
           </div>
-          <div id="projectsList" class="cards-grid"></div>
+
+          <div id="projectsList" class="projects-stack"></div>
         </section>
 
         <!-- VISTA 2: TAREAS -->
@@ -208,7 +276,7 @@
           <div class="view-header">
             <div>
               <h2>Tablero de Tareas</h2>
-              <p class="muted">Controla prioridades, asignaciones y estados de ejecución.</p>
+              <p class="muted">Controla prioridades, asignaciones y estados de ejecución por proyecto.</p>
             </div>
             <button id="openNewTaskModalBtn" type="button" class="btn btn-primary">+ Nueva Tarea</button>
           </div>
@@ -230,90 +298,7 @@
           </div>
         </section>
 
-        <!-- VISTA 3: ACTIVIDADES -->
-        <section id="activitiesView" class="workspace-view" style="display: none;">
-          <div class="view-header">
-            <div>
-              <h2>Actividades del Equipo</h2>
-              <p class="muted">Seguimiento operativo de actividades en campo, coordinación y avance.</p>
-            </div>
-            <button id="openNewActivityModalBtn" type="button" class="btn btn-primary">+ Nueva Actividad</button>
-          </div>
-
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Actividad</th>
-                  <th>Proyecto</th>
-                  <th>Responsable</th>
-                  <th>Fecha</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="activitiesTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- VISTA 4: PRODUCCIONES -->
-        <section id="productionsView" class="workspace-view" style="display: none;">
-          <div class="view-header">
-            <div>
-              <h2>Registro de Producciones</h2>
-              <p class="muted">Control de rendimientos, unidades producidas y entregables por proyecto.</p>
-            </div>
-            <button id="openNewProductionModalBtn" type="button" class="btn btn-primary">+ Nueva Producción</button>
-          </div>
-
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Producción / Entregable</th>
-                  <th>Proyecto</th>
-                  <th>Responsable</th>
-                  <th>Cantidad</th>
-                  <th>Fecha</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="productionsTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- VISTA 5: TAKE OFF -->
-        <section id="takeoffView" class="workspace-view" style="display: none;">
-          <div class="view-header">
-            <div>
-              <h2>Take Off / Cuantificación</h2>
-              <p class="muted">Mediciones, cómputos, unidades, áreas o cantidades por proyecto.</p>
-            </div>
-            <button id="openNewTakeoffModalBtn" type="button" class="btn btn-primary">+ Nuevo Ítem Take Off</button>
-          </div>
-
-          <div class="table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Concepto / Ítem</th>
-                  <th>Proyecto</th>
-                  <th>Responsable</th>
-                  <th>Cantidad</th>
-                  <th>Unidad</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody id="takeoffTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- VISTA 6: EQUIPO -->
+        <!-- VISTA 3: EQUIPO -->
         <section id="teamView" class="workspace-view" style="display: none;">
           <div class="view-header">
             <div>
@@ -324,12 +309,12 @@
           <div id="membersGrid" class="cards-grid"></div>
         </section>
 
-        <!-- VISTA 7: REPORTES / EXCEL -->
+        <!-- VISTA 4: REPORTES / EXCEL -->
         <section id="reportsView" class="workspace-view" style="display: none;">
           <div class="view-header">
             <div>
               <h2>Reportes y Exportación Excel</h2>
-              <p class="muted">Descarga un libro (.xlsx) con Proyectos, Tareas, Actividades, Producciones y Take Off.</p>
+              <p class="muted">Descarga un libro (.xlsx) con Proyectos, Producciones, Actividades, Take Off y Tareas.</p>
             </div>
             <button id="downloadReportExcelBtn" type="button" class="btn btn-primary">Descargar Excel (.xlsx)</button>
           </div>
@@ -337,7 +322,7 @@
           <div class="card">
             <h3>Resumen de registros listos para exportar</h3>
             <p class="muted" style="margin-bottom: 0.75rem;">
-              Se exportarán todas las pestañas del workspace sincronizadas con Supabase.
+              Se exportará el consolidado de proyectos, producciones (pedido, oferta, fecha, archivos Excel) y take off.
             </p>
             <div id="reportSummaryCounts" class="stats-grid"></div>
           </div>
@@ -346,9 +331,9 @@
     </div>
   </div>
 
-  <!-- MODAL PROYECTO -->
+  <!-- MODAL PROYECTO (INCLUYE INGRESO DE EXCEL DE TAKE OFF) -->
   <div id="projectModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
-    <div class="modal-card">
+    <div class="modal-card modal-card-lg">
       <div class="modal-header">
         <h3 id="projectModalTitle">Nuevo Proyecto</h3>
         <button id="closeProjectModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
@@ -361,11 +346,155 @@
         </div>
         <div class="form-group">
           <label for="projectDescInput">Descripción</label>
-          <textarea id="projectDescInput" rows="3" class="form-control"></textarea>
+          <textarea id="projectDescInput" rows="2" class="form-control"></textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="projectOwnerInput">Responsable</label>
+            <select id="projectOwnerInput" class="form-control">
+              <option value="admin">admin</option>
+              <option value="asilva">asilva</option>
+              <option value="lvelasquez">lvelasquez</option>
+              <option value="david.zapata">david.zapata</option>
+              <option value="valery.z">valery.z</option>
+              <option value="gcarmonat">gcarmonat</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="projectStatusInput">Estado</label>
+            <select id="projectStatusInput" class="form-control">
+              <option value="pendiente">pendiente</option>
+              <option value="en-progreso">en-progreso</option>
+              <option value="completado">completado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="excel-upload-box">
+          <label for="projectTakeoffExcelInput">Take Off del Proyecto (Archivo Excel .xlsx / .xls / .csv)</label>
+          <p class="muted" style="font-size: 0.8rem; margin-bottom: 0.4rem;">
+            Al seleccionar un Excel, se importarán automáticamente sus filas como ítems de Take Off para este proyecto.
+          </p>
+          <input id="projectTakeoffExcelInput" type="file" accept=".xlsx,.xls,.csv" class="form-control" />
+          <div id="projectTakeoffPreview" class="excel-file-meta">Ningún archivo Excel seleccionado aún.</div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="cancelProjectModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Proyecto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PRODUCCIÓN DENTRO DE PROYECTO (PEDIDO, OFERTA, FECHA + EXCELS SCHEDULE FAB, REFUERZOS, LÁMINAS, VIDRIOS) -->
+  <div id="productionModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="productionModalTitle">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h3 id="productionModalTitle">Nueva Producción</h3>
+        <button id="closeProductionModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="productionForm">
+        <input id="productionIdInput" type="hidden" />
+        <input id="productionProjectIdInput" type="hidden" />
+
+        <div class="form-group">
+          <label for="productionTitleInput">Nombre / Referencia de Producción</label>
+          <input id="productionTitleInput" type="text" class="form-control" placeholder="Ej: Producción Lote 01 - Fachada" required />
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="productionOrderNumberInput">Número de Pedido</label>
+            <input id="productionOrderNumberInput" type="text" class="form-control" placeholder="Ej: PED-2026-001" required />
+          </div>
+          <div class="form-group">
+            <label for="productionOfferInput">Oferta</label>
+            <input id="productionOfferInput" type="text" class="form-control" placeholder="Ej: OF-7845 / Cotización" required />
+          </div>
+          <div class="form-group">
+            <label for="productionDateInput">Fecha de Producción</label>
+            <input id="productionDateInput" type="date" class="form-control" required />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="productionQtyInput">Cantidad / Unidades</label>
+            <input id="productionQtyInput" type="number" step="0.01" class="form-control" value="1" required />
+          </div>
+          <div class="form-group">
+            <label for="productionAssigneeInput">Responsable</label>
+            <select id="productionAssigneeInput" class="form-control">
+              <option value="admin">admin</option>
+              <option value="asilva">asilva</option>
+              <option value="lvelasquez">lvelasquez</option>
+              <option value="david.zapata">david.zapata</option>
+              <option value="valery.z">valery.z</option>
+              <option value="gcarmonat">gcarmonat</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="productionStatusInput">Estado</label>
+            <select id="productionStatusInput" class="form-control">
+              <option value="pendiente">pendiente</option>
+              <option value="en-progreso">en-progreso</option>
+              <option value="completado">completado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="excel-grid-2">
+          <div class="excel-upload-box">
+            <label for="prodScheduleFabFile">Schedule de Fab (Formato Excel)</label>
+            <input id="prodScheduleFabFile" type="file" accept=".xlsx,.xls,.csv" class="form-control" />
+            <div id="prodScheduleFabMeta" class="excel-file-meta">Sin archivo cargado</div>
+          </div>
+
+          <div class="excel-upload-box">
+            <label for="prodReinforcementsFile">Refuerzos — Opcional (Formato Excel)</label>
+            <input id="prodReinforcementsFile" type="file" accept=".xlsx,.xls,.csv" class="form-control" />
+            <div id="prodReinforcementsMeta" class="excel-file-meta">Opcional — sin archivo</div>
+          </div>
+
+          <div class="excel-upload-box">
+            <label for="prodSheetsFile">Láminas — Opcional (Formato Excel)</label>
+            <input id="prodSheetsFile" type="file" accept=".xlsx,.xls,.csv" class="form-control" />
+            <div id="prodSheetsMeta" class="excel-file-meta">Opcional — sin archivo</div>
+          </div>
+
+          <div class="excel-upload-box">
+            <label for="prodGlassFile">Vidrios — Opcional (Formato Excel)</label>
+            <input id="prodGlassFile" type="file" accept=".xlsx,.xls,.csv" class="form-control" />
+            <div id="prodGlassMeta" class="excel-file-meta">Opcional — sin archivo</div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="cancelProductionModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Producción</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL ACTIVIDAD DENTRO DE PROYECTO -->
+  <div id="activityModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="activityModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="activityModalTitle">Nueva Actividad del Proyecto</h3>
+        <button id="closeActivityModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="activityForm">
+        <input id="activityIdInput" type="hidden" />
+        <input id="activityProjectIdInput" type="hidden" />
+        <div class="form-group">
+          <label for="activityTitleInput">Descripción de la actividad</label>
+          <input id="activityTitleInput" type="text" class="form-control" required />
         </div>
         <div class="form-group">
-          <label for="projectOwnerInput">Responsable</label>
-          <select id="projectOwnerInput" class="form-control">
+          <label for="activityAssigneeInput">Responsable</label>
+          <select id="activityAssigneeInput" class="form-control">
             <option value="admin">admin</option>
             <option value="asilva">asilva</option>
             <option value="lvelasquez">lvelasquez</option>
@@ -375,16 +504,20 @@
           </select>
         </div>
         <div class="form-group">
-          <label for="projectStatusInput">Estado</label>
-          <select id="projectStatusInput" class="form-control">
+          <label for="activityDateInput">Fecha</label>
+          <input id="activityDateInput" type="date" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label for="activityStatusInput">Estado</label>
+          <select id="activityStatusInput" class="form-control">
             <option value="pendiente">pendiente</option>
             <option value="en-progreso">en-progreso</option>
             <option value="completado">completado</option>
           </select>
         </div>
         <div class="modal-actions">
-          <button id="cancelProjectModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar</button>
+          <button id="cancelActivityModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Actividad</button>
         </div>
       </form>
     </div>
@@ -436,158 +569,6 @@
         </div>
         <div class="modal-actions">
           <button id="cancelTaskModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL ACTIVIDAD -->
-  <div id="activityModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="activityModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="activityModalTitle">Nueva Actividad</h3>
-        <button id="closeActivityModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
-      </div>
-      <form id="activityForm">
-        <input id="activityIdInput" type="hidden" />
-        <div class="form-group">
-          <label for="activityTitleInput">Descripción de la actividad</label>
-          <input id="activityTitleInput" type="text" class="form-control" required />
-        </div>
-        <div class="form-group">
-          <label for="activityProjectInput">Proyecto</label>
-          <select id="activityProjectInput" class="form-control"></select>
-        </div>
-        <div class="form-group">
-          <label for="activityAssigneeInput">Responsable</label>
-          <select id="activityAssigneeInput" class="form-control">
-            <option value="admin">admin</option>
-            <option value="asilva">asilva</option>
-            <option value="lvelasquez">lvelasquez</option>
-            <option value="david.zapata">david.zapata</option>
-            <option value="valery.z">valery.z</option>
-            <option value="gcarmonat">gcarmonat</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="activityDateInput">Fecha</label>
-          <input id="activityDateInput" type="date" class="form-control" />
-        </div>
-        <div class="form-group">
-          <label for="activityStatusInput">Estado</label>
-          <select id="activityStatusInput" class="form-control">
-            <option value="pendiente">pendiente</option>
-            <option value="en-progreso">en-progreso</option>
-            <option value="completado">completado</option>
-          </select>
-        </div>
-        <div class="modal-actions">
-          <button id="cancelActivityModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL PRODUCCIÓN -->
-  <div id="productionModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="productionModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="productionModalTitle">Nueva Producción</h3>
-        <button id="closeProductionModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
-      </div>
-      <form id="productionForm">
-        <input id="productionIdInput" type="hidden" />
-        <div class="form-group">
-          <label for="productionTitleInput">Producción / Entregable</label>
-          <input id="productionTitleInput" type="text" class="form-control" required />
-        </div>
-        <div class="form-group">
-          <label for="productionProjectInput">Proyecto</label>
-          <select id="productionProjectInput" class="form-control"></select>
-        </div>
-        <div class="form-group">
-          <label for="productionAssigneeInput">Responsable</label>
-          <select id="productionAssigneeInput" class="form-control">
-            <option value="admin">admin</option>
-            <option value="asilva">asilva</option>
-            <option value="lvelasquez">lvelasquez</option>
-            <option value="david.zapata">david.zapata</option>
-            <option value="valery.z">valery.z</option>
-            <option value="gcarmonat">gcarmonat</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="productionQtyInput">Cantidad producida</label>
-          <input id="productionQtyInput" type="number" step="0.01" class="form-control" value="1" required />
-        </div>
-        <div class="form-group">
-          <label for="productionDateInput">Fecha</label>
-          <input id="productionDateInput" type="date" class="form-control" />
-        </div>
-        <div class="form-group">
-          <label for="productionStatusInput">Estado</label>
-          <select id="productionStatusInput" class="form-control">
-            <option value="pendiente">pendiente</option>
-            <option value="en-progreso">en-progreso</option>
-            <option value="completado">completado</option>
-          </select>
-        </div>
-        <div class="modal-actions">
-          <button id="cancelProductionModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
-          <button type="submit" class="btn btn-primary">Guardar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- MODAL TAKE OFF -->
-  <div id="takeoffModal" class="modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="takeoffModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="takeoffModalTitle">Nuevo Ítem Take Off</h3>
-        <button id="closeTakeoffModalBtn" type="button" class="btn-close" aria-label="Cerrar">&times;</button>
-      </div>
-      <form id="takeoffForm">
-        <input id="takeoffIdInput" type="hidden" />
-        <div class="form-group">
-          <label for="takeoffConceptInput">Concepto / Ítem</label>
-          <input id="takeoffConceptInput" type="text" class="form-control" required />
-        </div>
-        <div class="form-group">
-          <label for="takeoffProjectInput">Proyecto</label>
-          <select id="takeoffProjectInput" class="form-control"></select>
-        </div>
-        <div class="form-group">
-          <label for="takeoffAssigneeInput">Responsable</label>
-          <select id="takeoffAssigneeInput" class="form-control">
-            <option value="admin">admin</option>
-            <option value="asilva">asilva</option>
-            <option value="lvelasquez">lvelasquez</option>
-            <option value="david.zapata">david.zapata</option>
-            <option value="valery.z">valery.z</option>
-            <option value="gcarmonat">gcarmonat</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="takeoffQtyInput">Cantidad</label>
-          <input id="takeoffQtyInput" type="number" step="0.01" class="form-control" value="1" required />
-        </div>
-        <div class="form-group">
-          <label for="takeoffUnitInput">Unidad</label>
-          <input id="takeoffUnitInput" type="text" class="form-control" placeholder="Ej: und, m2, ml, kg" value="und" required />
-        </div>
-        <div class="form-group">
-          <label for="takeoffStatusInput">Estado</label>
-          <select id="takeoffStatusInput" class="form-control">
-            <option value="pendiente">pendiente</option>
-            <option value="en-progreso">en-progreso</option>
-            <option value="completado">completado</option>
-          </select>
-        </div>
-        <div class="modal-actions">
-          <button id="cancelTakeoffModalBtn" type="button" class="btn btn-secondary">Cancelar</button>
           <button type="submit" class="btn btn-primary">Guardar</button>
         </div>
       </form>
