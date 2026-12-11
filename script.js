@@ -1,4 +1,4 @@
-const STORAGE_KEY = "team5_workspace_v3";
+const STORAGE_KEY = "team5_workspace_v4";
 
 const EXCEL_SLOTS = [
   { key: "fab", label: "Schedule de fab", required: true, hint: "Obligatorio — Programación de fabricación" },
@@ -11,7 +11,6 @@ const EXCEL_SLOTS = [
 const initialState = {
   activeTab: "proyectos",
   selectedProjectId: "proj-brickell",
-  projectSubTab: "resumen_proyecto", // resumen_proyecto | producciones | takeoff | actividades
   filters: {
     status: "ALL",
     owner: "ALL",
@@ -34,11 +33,11 @@ const initialState = {
       description: "Proyecto principal del equipo con control de tareas, actividades, producciones y take off.",
       takeOffFile: {
         fileName: "TakeOff_1401_Brickell_Santander_Rev02.xlsx",
+        sheetName: "TakeOff_Principal",
         uploadedAt: "2026-12-08 09:30",
         uploadedBy: "cgarcia",
         rowsCount: 3,
-        totalQty: 148,
-        totalAreaM2: 412.5,
+        summaryMetric: "3 ítems · 412.5 m² / 184 und ref.",
         items: [
           { code: "TO-001", description: "Sistema Curtain Wall Fachada Norte", unit: "m2", qty: 245.0, remarks: "Perfil anodizado + vidrio laminado" },
           { code: "TO-002", description: "Puertas Corredizas Balcón Torre A", unit: "und", qty: 36, remarks: "Incluye refuerzo estructural" },
@@ -48,6 +47,10 @@ const initialState = {
       activities: [
         { id: "act-1", title: "Revisión de planos arquitectónicos y cotización", owner: "asilva", status: "Completado", dueDate: "2026-12-05" },
         { id: "act-2", title: "Validación de Take Off y liberación de 1ra producción", owner: "cgarcia", status: "En-Progreso", dueDate: "2026-12-14" }
+      ],
+      tasks: [
+        { id: "tsk-1", title: "Confirmar entrega de vidrios con proveedor", owner: "lperez", status: "En-Progreso", priority: "Alta", dueDate: "2026-12-16" },
+        { id: "tsk-2", title: "Verificar plantillas de corte Schedule Fab", owner: "dmendoza", status: "Pendiente", priority: "Media", dueDate: "2026-12-17" }
       ],
       productions: [
         {
@@ -61,12 +64,14 @@ const initialState = {
           excels: {
             fab: {
               fileName: "Fab_Schedule_PED_2026_0418.xlsx",
+              sheetName: "Fab_Corte",
               uploadedAt: "2026-12-09 14:15",
               rowsCount: 24,
               summaryMetric: "24 líneas de corte/ensamble"
             },
             refuerzos: {
               fileName: "Refuerzos_PED_2026_0418.xlsx",
+              sheetName: "Refuerzos",
               uploadedAt: "2026-12-09 15:00",
               rowsCount: 11,
               summaryMetric: "11 perfiles reforzados"
@@ -74,12 +79,14 @@ const initialState = {
             laminas: null,
             vidrios: {
               fileName: "Vidrios_PED_2026_0418.xlsx",
+              sheetName: "Vidrios",
               uploadedAt: "2026-12-10 10:20",
               rowsCount: 18,
               summaryMetric: "18 unidades / 192.4 m²"
             },
             general: {
               fileName: "General_Prod_PED_2026_0418.xlsx",
+              sheetName: "General",
               uploadedAt: "2026-12-10 16:40",
               rowsCount: 53,
               summaryMetric: "Consolidado completo"
@@ -88,26 +95,39 @@ const initialState = {
         }
       ]
     }
-  ],
-  tasks: [
-    { id: "tsk-1", projectId: "proj-brickell", title: "Confirmar entrega de vidrios con proveedor", owner: "lperez", status: "En-Progreso", priority: "Alta" }
   ]
 };
+
+function migrateProjectShape(proj) {
+  return {
+    ...proj,
+    takeOffFile: proj.takeOffFile || null,
+    activities: Array.isArray(proj.activities) ? proj.activities : [],
+    tasks: Array.isArray(proj.tasks) ? proj.tasks : [],
+    productions: Array.isArray(proj.productions) ? proj.productions : []
+  };
+}
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(initialState);
     const parsed = JSON.parse(raw);
-    // Normalize legacy activeTab values if activities/productions/takeoff were saved as top tabs
     const normalizedTab = ["actividades", "producciones", "takeoff"].includes(parsed.activeTab)
       ? "proyectos"
       : (parsed.activeTab || "proyectos");
+    const base = structuredClone(initialState);
+    const projects = Array.isArray(parsed.projects) && parsed.projects.length
+      ? parsed.projects.map(migrateProjectShape)
+      : base.projects;
+
     return {
-      ...structuredClone(initialState),
+      ...base,
       ...parsed,
       activeTab: normalizedTab,
-      filters: { ...structuredClone(initialState.filters), ...(parsed.filters || {}) }
+      projects,
+      team: Array.isArray(parsed.team) && parsed.team.length ? parsed.team : base.team,
+      filters: { ...base.filters, ...(parsed.filters || {}) }
     };
   } catch (e) {
     return structuredClone(initialState);
@@ -133,6 +153,14 @@ function getSelectedProject() {
   return state.projects.find(p => p.id === state.selectedProjectId) || state.projects[0] || null;
 }
 
+function getAllProjectTasks() {
+  const list = [];
+  state.projects.forEach(p => {
+    (p.tasks || []).forEach(t => list.push({ project: p, task: t }));
+  });
+  return list;
+}
+
 function matchesFilterProject(proj) {
   const { status, owner, search } = state.filters;
   if (status !== "ALL" && proj.status !== status) return false;
@@ -144,8 +172,9 @@ function matchesFilterProject(proj) {
       (pr.orderNumber + " " + pr.offerNumber + " " + pr.productionDate).toLowerCase().includes(q)
     );
     const inAct = (proj.activities || []).some(a => a.title.toLowerCase().includes(q));
+    const inTask = (proj.tasks || []).some(t => t.title.toLowerCase().includes(q));
     const inTakeOff = proj.takeOffFile && proj.takeOffFile.fileName.toLowerCase().includes(q);
-    if (!inProj && !inProd && !inAct && !inTakeOff) return false;
+    if (!inProj && !inProd && !inAct && !inTask && !inTakeOff) return false;
   }
   return true;
 }
@@ -179,7 +208,7 @@ function parseUploadedExcelFile(file, slotLabel) {
           summaryMetric: rowCount > 0
             ? `${rowCount} filas (${firstSheetName}) · Suma ref: ${sumNum.toFixed(1)}`
             : `Hoja ${firstSheetName} cargada`,
-          previewRows: jsonRows.slice(0, 8)
+          previewRows: jsonRows.slice(0, 12)
         });
       } catch (err) {
         resolve({
@@ -213,18 +242,19 @@ function countUploadedExcels(prod) {
 
 function renderSidebar() {
   const totalProjects = state.projects.length;
-  const activeTasks = state.tasks.filter(t => t.status !== "Completado").length;
+  const allTasks = getAllProjectTasks();
+  const activeTasks = allTasks.filter(({ task }) => task.status !== "Completado").length;
   const totalActivities = state.projects.reduce((acc, p) => acc + (p.activities?.length || 0), 0);
   const totalProductions = state.projects.reduce((acc, p) => acc + (p.productions?.length || 0), 0);
   const totalTakeOffItems = state.projects.reduce((acc, p) => acc + (p.takeOffFile?.rowsCount || 0), 0);
   const totalMembers = state.team.length;
 
   const cards = [
-    { label: "Proyectos", value: totalProjects, action: () => openProjectSection(null, "resumen_proyecto") },
-    { label: "Tareas activas", value: activeTasks, action: () => switchTab("tareas") },
-    { label: "Actividades", value: totalActivities, action: () => openProjectSection(null, "actividades") },
-    { label: "Producciones", value: totalProductions, action: () => openProjectSection(null, "producciones") },
-    { label: "Take Off items", value: totalTakeOffItems, action: () => openProjectSection(null, "takeoff") },
+    { label: "Proyectos", value: totalProjects, action: () => jumpToProjectBlock(null, "sec-resumen-proyecto") },
+    { label: "Tareas activas", value: activeTasks, action: () => jumpToProjectBlock(null, "sec-tareas-proyecto") },
+    { label: "Actividades", value: totalActivities, action: () => jumpToProjectBlock(null, "sec-actividades-proyecto") },
+    { label: "Producciones", value: totalProductions, action: () => jumpToProjectBlock(null, "sec-producciones-proyecto") },
+    { label: "Take Off items", value: totalTakeOffItems, action: () => jumpToProjectBlock(null, "sec-takeoff-proyecto") },
     { label: "Miembros", value: totalMembers, action: () => switchTab("equipo") }
   ];
 
@@ -279,7 +309,6 @@ function renderWorkspace() {
   }
 }
 
-// PROYECTOS VIEW: Contains Resumen del Proyecto, Producciones, Take Off (Excel), and Actividades inside each project
 function renderProyectosView() {
   const filteredProjects = state.projects.filter(matchesFilterProject);
   const proj = getSelectedProject();
@@ -289,6 +318,7 @@ function renderProyectosView() {
         const isSelected = proj && proj.id === p.id;
         const prodCount = (p.productions || []).length;
         const actCount = (p.activities || []).length;
+        const tskCount = (p.tasks || []).length;
         const toCount = p.takeOffFile ? p.takeOffFile.rowsCount : 0;
         return `
           <div onclick="selectProject('${p.id}')" class="cursor-pointer panel-2 p-4 transition ${isSelected ? "border-sky-500 ring-1 ring-sky-500/40" : "hover:border-slate-600"}">
@@ -305,6 +335,7 @@ function renderProyectosView() {
             <div class="flex flex-wrap gap-1.5 mt-3 text-[11px] text-slate-300">
               <span class="px-2 py-0.5 rounded bg-slate-800/90">${prodCount} Producciones</span>
               <span class="px-2 py-0.5 rounded bg-slate-800/90">${actCount} Actividades</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800/90">${tskCount} Tareas</span>
               <span class="px-2 py-0.5 rounded bg-slate-800/90">${toCount} Take Off</span>
             </div>
             <div class="flex items-center gap-2 mt-4 pt-3 border-t border-slate-800/80" onclick="event.stopPropagation()">
@@ -320,9 +351,9 @@ function renderProyectosView() {
       }).join("")
     : `<div class="col-span-full panel-2 p-6 text-center text-sm text-slate-400">No hay proyectos que coincidan con los filtros seleccionados.</div>`;
 
-  const detailHtml = proj ? renderProjectWorkspaceDetail(proj) : `
+  const stackedBlocksHtml = proj ? renderProjectStackedSections(proj) : `
     <div class="panel p-6 text-center text-slate-400 text-sm">
-      Crea un proyecto con <strong>+ Nuevo Proyecto</strong> para gestionar su Take Off, Actividades, Producciones y Resumen.
+      Crea un proyecto con <strong>+ Nuevo Proyecto</strong> para gestionar su Resumen, Take Off, Producciones, Actividades y Tareas.
     </div>
   `;
 
@@ -332,7 +363,7 @@ function renderProyectosView() {
         <div>
           <h1 class="text-xl font-bold text-white">Proyectos del Equipo 5</h1>
           <p class="text-xs text-slate-400 mt-0.5">
-            Cada proyecto integra su <strong>Resumen por Proyecto</strong>, <strong>Producciones</strong>, <strong>Take Off (Excel)</strong> y <strong>Actividades</strong>.
+            Selecciona un proyecto para ver y gestionar sus secciones una debajo de otra: <strong>Resumen del Proyecto</strong>, <strong>Take Off (Excel)</strong>, <strong>Producciones</strong>, <strong>Actividades</strong> y <strong>Tareas</strong>.
           </p>
         </div>
         <button onclick="openProjectModal(null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
@@ -345,55 +376,107 @@ function renderProyectosView() {
       </div>
     </div>
 
-    ${detailHtml}
+    ${stackedBlocksHtml}
   `;
 }
 
-function renderProjectWorkspaceDetail(proj) {
-  const sub = state.projectSubTab || "resumen_proyecto";
-  const subTabs = [
-    { id: "resumen_proyecto", label: "Resumen del Proyecto" },
-    { id: "producciones", label: `Producciones (${(proj.productions || []).length})` },
-    { id: "takeoff", label: `Take Off (Excel)${proj.takeOffFile ? ` · ${proj.takeOffFile.rowsCount}` : ""}` },
-    { id: "actividades", label: `Actividades (${(proj.activities || []).length})` }
-  ];
-
-  let bodyHtml = "";
-  if (sub === "resumen_proyecto") bodyHtml = renderProjectSummaryTab(proj);
-  if (sub === "producciones") bodyHtml = renderProjectProductionsTab(proj);
-  if (sub === "takeoff") bodyHtml = renderProjectTakeOffTab(proj);
-  if (sub === "actividades") bodyHtml = renderProjectActivitiesTab(proj);
-
+function renderProjectStackedSections(proj) {
   return `
-    <div class="panel p-6 space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-        <div>
-          <div class="text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Espacio del Proyecto Seleccionado</div>
-          <h2 class="text-lg font-bold text-white mt-0.5">${escapeHtml(proj.name)}</h2>
+    <div class="space-y-6">
+      <div id="sec-resumen-proyecto" class="panel p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-sky-400 font-semibold">Proyecto Seleccionado</div>
+            <h2 class="text-lg font-bold text-white mt-0.5">Resumen del Proyecto — ${escapeHtml(proj.name)}</h2>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+            ${escapeHtml(proj.status)} · ${escapeHtml(proj.owner)}
+          </span>
         </div>
-        <div class="flex flex-wrap gap-1.5">
-          ${subTabs.map(st => `
-            <button onclick="setProjectSubTab('${st.id}')" class="px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-              sub === st.id
-                ? "bg-sky-500 text-slate-950 font-semibold"
-                : "bg-slate-800/90 text-slate-300 hover:bg-slate-700 border border-slate-700"
-            }">
-              ${st.label}
-            </button>
-          `).join("")}
-        </div>
+        ${renderProjectSummaryContent(proj)}
       </div>
 
-      ${bodyHtml}
+      <div id="sec-takeoff-proyecto" class="panel p-6 space-y-4">
+        ${renderProjectTakeOffContent(proj)}
+      </div>
+
+      <div id="sec-producciones-proyecto" class="panel p-6 space-y-4">
+        ${renderProjectProductionsContent(proj)}
+      </div>
+
+      <div id="sec-actividades-proyecto" class="panel p-6 space-y-4">
+        ${renderProjectActivitiesContent(proj)}
+      </div>
+
+      <div id="sec-tareas-proyecto" class="panel p-6 space-y-4">
+        ${renderProjectTasksContent(proj)}
+      </div>
     </div>
   `;
 }
 
-function renderProjectSummaryTab(proj) {
+function getScheduleSummariesForProject(proj) {
+  const prods = proj.productions || [];
+  const to = proj.takeOffFile;
+
+  const takeOffSummary = to
+    ? {
+        key: "takeoff",
+        title: "Take Off (Principal)",
+        badgeClass: "badge-ok",
+        statusLabel: "Cargado",
+        fileName: to.fileName,
+        metric: `${to.rowsCount} filas · ${to.sheetName || "Hoja1"}`,
+        detail: `Cargado: ${to.uploadedAt || "-"}`
+      }
+    : {
+        key: "takeoff",
+        title: "Take Off (Principal)",
+        badgeClass: "badge-req",
+        statusLabel: "Pendiente",
+        fileName: "Sin archivo Excel de Take Off",
+        metric: "0 filas",
+        detail: "Sube el Excel en la sección Take Off"
+      };
+
+  const slotSummaries = EXCEL_SLOTS.map(slot => {
+    const matchedFiles = prods
+      .map(pr => ({ orderNumber: pr.orderNumber, file: pr.excels?.[slot.key] }))
+      .filter(x => x.file && x.file.fileName);
+
+    const totalRows = matchedFiles.reduce((acc, x) => acc + (x.file.rowsCount || 0), 0);
+    const latestFile = matchedFiles.length ? matchedFiles[matchedFiles.length - 1] : null;
+
+    let statusLabel = slot.required ? "Pendiente (Req.)" : "Opcional / Sin cargar";
+    let badgeClass = slot.required ? "badge-req" : "badge-opt";
+    if (matchedFiles.length > 0) {
+      statusLabel = `${matchedFiles.length} archivo(s)`;
+      badgeClass = "badge-ok";
+    }
+
+    return {
+      key: slot.key,
+      title: slot.label,
+      badgeClass,
+      statusLabel,
+      fileName: latestFile ? latestFile.file.fileName : "Sin archivo Excel",
+      metric: matchedFiles.length > 0 ? `${totalRows} filas totales` : "0 filas",
+      detail: latestFile
+        ? `Último: ${latestFile.orderNumber} (${latestFile.file.summaryMetric || latestFile.file.uploadedAt || ""})`
+        : slot.hint
+    };
+  });
+
+  return [takeOffSummary, ...slotSummaries];
+}
+
+function renderProjectSummaryContent(proj) {
   const prods = proj.productions || [];
   const acts = proj.activities || [];
+  const tasks = proj.tasks || [];
   const doneActs = acts.filter(a => a.status === "Completado").length;
-  const toFile = proj.takeOffFile;
+  const doneTasks = tasks.filter(t => t.status === "Completado").length;
+  const schedules = getScheduleSummariesForProject(proj);
 
   const prodSummaryRows = prods.length
     ? prods.map(pr => {
@@ -424,21 +507,42 @@ function renderProjectSummaryTab(proj) {
     <div class="space-y-6">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div class="panel-2 p-3.5">
-          <div class="text-xs text-slate-400">Estado Proyecto</div>
-          <div class="text-base font-bold text-sky-300 mt-1">${escapeHtml(proj.status)}</div>
+          <div class="text-xs text-slate-400">Take Off</div>
+          <div class="text-base font-bold text-white mt-1">${proj.takeOffFile ? `${proj.takeOffFile.rowsCount} ítems` : "Sin Excel"}</div>
+          <div class="text-[11px] text-slate-400 truncate">${proj.takeOffFile ? escapeHtml(proj.takeOffFile.fileName) : "Pendiente"}</div>
         </div>
-        <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('takeoff')">
-          <div class="text-xs text-slate-400">Take Off (Excel)</div>
-          <div class="text-base font-bold text-white mt-1">${toFile ? `${toFile.rowsCount} ítems cargados` : "Sin Excel"}</div>
-          <div class="text-[11px] text-slate-400 truncate">${toFile ? escapeHtml(toFile.fileName) : "Clic para subir Excel"}</div>
-        </div>
-        <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('actividades')">
-          <div class="text-xs text-slate-400">Actividades Proyecto</div>
-          <div class="text-base font-bold text-white mt-1">${doneActs} / ${acts.length} completadas</div>
-        </div>
-        <div class="panel-2 p-3.5 cursor-pointer hover:border-sky-500/50 transition" onclick="setProjectSubTab('producciones')">
+        <div class="panel-2 p-3.5">
           <div class="text-xs text-slate-400">Producciones</div>
           <div class="text-base font-bold text-white mt-1">${prods.length} registradas</div>
+        </div>
+        <div class="panel-2 p-3.5">
+          <div class="text-xs text-slate-400">Actividades</div>
+          <div class="text-base font-bold text-white mt-1">${doneActs} / ${acts.length} completadas</div>
+        </div>
+        <div class="panel-2 p-3.5">
+          <div class="text-xs text-slate-400">Tareas</div>
+          <div class="text-base font-bold text-white mt-1">${doneTasks} / ${tasks.length} completadas</div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Resumen por Schedule (Take Off y Schedules de Producción por separado)</h3>
+          <p class="text-xs text-slate-400">Detalle independiente del <strong>Take Off</strong> y de cada schedule de producción.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          ${schedules.map((sc, idx) => `
+            <div class="panel-2 p-4 space-y-2 ${idx === 0 ? "border-sky-500/70 ring-1 ring-sky-500/30" : ""}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold ${idx === 0 ? "text-sky-300" : "text-white"}">${escapeHtml(sc.title)}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${sc.badgeClass}">${escapeHtml(sc.statusLabel)}</span>
+              </div>
+              <div class="text-xs text-slate-200 font-medium break-all">${escapeHtml(sc.fileName)}</div>
+              <div class="text-[11px] text-emerald-300 font-semibold">${escapeHtml(sc.metric)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(sc.detail)}</div>
+            </div>
+          `).join("")}
         </div>
       </div>
 
@@ -446,7 +550,7 @@ function renderProjectSummaryTab(proj) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-bold text-white">Resumen por Producción (Estado de Excels)</h3>
-            <p class="text-xs text-slate-400">Control de N° Pedido, Oferta, Fecha de Producción y archivos Excel (Schedule de fab, Refuerzos, Láminas, Vidrios y General).</p>
+            <p class="text-xs text-slate-400">Control de N° Pedido, Oferta, Fecha de Producción y archivos Excel.</p>
           </div>
           <button onclick="openProductionModal('${proj.id}', null)" class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
             + Nueva Producción
@@ -485,13 +589,81 @@ function renderExcelChip(label, data, isReq) {
     : `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium badge-opt">Opcional (Vacío)</span>`;
 }
 
-function renderProjectProductionsTab(proj) {
+function renderProjectTakeOffContent(proj) {
+  const to = proj.takeOffFile;
+  return `
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Take Off (Excel) — ${escapeHtml(proj.name)}</h3>
+          <p class="text-xs text-slate-400">Carga o actualiza aquí el archivo Excel (.xlsx / .xls / .csv) correspondiente al Take Off de este proyecto.</p>
+        </div>
+        <label class="cursor-pointer px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
+          Ingresar Excel Take Off
+          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProjectTakeOffUpload('${proj.id}', this)" />
+        </label>
+      </div>
+
+      ${to ? `
+        <div class="panel-2 p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <div class="text-xs text-slate-400">Archivo Excel activo</div>
+              <div class="text-sm font-bold text-emerald-300">${escapeHtml(to.fileName)}</div>
+            </div>
+            <div class="text-xs text-slate-400">
+              Cargado: <strong class="text-slate-200">${escapeHtml(to.uploadedAt)}</strong> ·
+              Registros: <strong class="text-slate-200">${to.rowsCount}</strong>
+            </div>
+          </div>
+
+          ${to.items && to.items.length ? `
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-slate-700/80 text-slate-400">
+                    <th class="py-2 px-3">Código</th>
+                    <th class="py-2 px-3">Descripción</th>
+                    <th class="py-2 px-3">Unidad</th>
+                    <th class="py-2 px-3">Cantidad</th>
+                    <th class="py-2 px-3">Observaciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${to.items.map(it => `
+                    <tr class="border-b border-slate-800/70">
+                      <td class="py-2 px-3 font-semibold text-sky-300">${escapeHtml(it.code)}</td>
+                      <td class="py-2 px-3 text-white">${escapeHtml(it.description)}</td>
+                      <td class="py-2 px-3 text-slate-300">${escapeHtml(it.unit)}</td>
+                      <td class="py-2 px-3 text-slate-200 font-medium">${escapeHtml(String(it.qty))}</td>
+                      <td class="py-2 px-3 text-slate-400">${escapeHtml(it.remarks || "")}</td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          ` : `
+            <div class="text-xs text-slate-400">
+              Archivo procesado correctamente (${to.rowsCount} filas detectadas en ${escapeHtml(to.sheetName || "Hoja1")}).
+            </div>
+          `}
+        </div>
+      ` : `
+        <div class="panel-2 p-6 text-center text-xs text-slate-400">
+          Aún no se ha ingresado un Excel de Take Off para este proyecto. Haz clic en <strong>Ingresar Excel Take Off</strong>.
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderProjectProductionsContent(proj) {
   const prods = proj.productions || [];
   return `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm font-bold text-white">Producciones de ${escapeHtml(proj.name)}</h3>
+          <h3 class="text-base font-bold text-white">Producciones — ${escapeHtml(proj.name)}</h3>
           <p class="text-xs text-slate-400">Cada producción contiene Número de Pedido, Oferta, Fecha de Producción y carga de archivos Excel.</p>
         </div>
         <button onclick="openProductionModal('${proj.id}', null)" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
@@ -568,82 +740,14 @@ function renderProductionCard(projectId, pr) {
   `;
 }
 
-function renderProjectTakeOffTab(proj) {
-  const to = proj.takeOffFile;
-  return `
-    <div class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-sm font-bold text-white">Take Off del Proyecto — ${escapeHtml(proj.name)}</h3>
-          <p class="text-xs text-slate-400">Carga o actualiza aquí el archivo Excel (.xlsx / .xls / .csv) correspondiente al Take Off de este proyecto.</p>
-        </div>
-        <label class="cursor-pointer px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition">
-          Ingresar Excel Take Off
-          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleProjectTakeOffUpload('${proj.id}', this)" />
-        </label>
-      </div>
-
-      ${to ? `
-        <div class="panel-2 p-4 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
-            <div>
-              <div class="text-xs text-slate-400">Archivo Excel activo</div>
-              <div class="text-sm font-bold text-emerald-300">${escapeHtml(to.fileName)}</div>
-            </div>
-            <div class="text-xs text-slate-400">
-              Cargado: <strong class="text-slate-200">${escapeHtml(to.uploadedAt)}</strong> ·
-              Registros: <strong class="text-slate-200">${to.rowsCount}</strong>
-            </div>
-          </div>
-
-          ${to.items && to.items.length ? `
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="border-b border-slate-700/80 text-slate-400">
-                    <th class="py-2 px-3">Código</th>
-                    <th class="py-2 px-3">Descripción</th>
-                    <th class="py-2 px-3">Unidad</th>
-                    <th class="py-2 px-3">Cantidad</th>
-                    <th class="py-2 px-3">Observaciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${to.items.map(it => `
-                    <tr class="border-b border-slate-800/70">
-                      <td class="py-2 px-3 font-semibold text-sky-300">${escapeHtml(it.code)}</td>
-                      <td class="py-2 px-3 text-white">${escapeHtml(it.description)}</td>
-                      <td class="py-2 px-3 text-slate-300">${escapeHtml(it.unit)}</td>
-                      <td class="py-2 px-3 text-slate-200 font-medium">${escapeHtml(String(it.qty))}</td>
-                      <td class="py-2 px-3 text-slate-400">${escapeHtml(it.remarks || "")}</td>
-                    </tr>
-                  `).join("")}
-                </tbody>
-              </table>
-            </div>
-          ` : `
-            <div class="text-xs text-slate-400">
-              Archivo procesado correctamente (${to.rowsCount} filas detectadas en ${escapeHtml(to.sheetName || "Hoja1")}).
-            </div>
-          `}
-        </div>
-      ` : `
-        <div class="panel-2 p-6 text-center text-xs text-slate-400">
-          Aún no se ha ingresado un Excel de Take Off para este proyecto. Haz clic en <strong>Ingresar Excel Take Off</strong>.
-        </div>
-      `}
-    </div>
-  `;
-}
-
-function renderProjectActivitiesTab(proj) {
+function renderProjectActivitiesContent(proj) {
   const acts = proj.activities || [];
   return `
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 class="text-sm font-bold text-white">Actividades dentro de ${escapeHtml(proj.name)}</h3>
-          <p class="text-xs text-slate-400">Las actividades pertenecen directamente a este proyecto.</p>
+          <h3 class="text-base font-bold text-white">Actividades — ${escapeHtml(proj.name)}</h3>
+          <p class="text-xs text-slate-400">Actividades de avance del proyecto.</p>
         </div>
         <button onclick="openActivityModal('${proj.id}')" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
           + Nueva Actividad
@@ -690,6 +794,60 @@ function renderProjectActivitiesTab(proj) {
   `;
 }
 
+function renderProjectTasksContent(proj) {
+  const tasks = proj.tasks || [];
+  return `
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-white">Tareas — ${escapeHtml(proj.name)}</h3>
+          <p class="text-xs text-slate-400">Tareas operativas asignadas dentro de este proyecto.</p>
+        </div>
+        <button onclick="openProjectTaskModal('${proj.id}')" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">
+          + Nueva Tarea
+        </button>
+      </div>
+
+      <div class="overflow-x-auto panel-2">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-700/80 text-slate-400 bg-slate-900/60">
+              <th class="py-2.5 px-3">Tarea</th>
+              <th class="py-2.5 px-3">Responsable</th>
+              <th class="py-2.5 px-3">Prioridad</th>
+              <th class="py-2.5 px-3">Estado</th>
+              <th class="py-2.5 px-3 text-right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tasks.length ? tasks.map(t => `
+              <tr class="border-b border-slate-800/70">
+                <td class="py-2.5 px-3 font-medium text-white">${escapeHtml(t.title)}</td>
+                <td class="py-2.5 px-3 text-slate-300">${escapeHtml(t.owner)}</td>
+                <td class="py-2.5 px-3 text-slate-300">${escapeHtml(t.priority || "Media")}</td>
+                <td class="py-2.5 px-3">
+                  <select onchange="updateProjectTaskStatus('${proj.id}', '${t.id}', this.value)" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-slate-200">
+                    <option value="En-Progreso" ${t.status === "En-Progreso" ? "selected" : ""}>En-Progreso</option>
+                    <option value="Completado" ${t.status === "Completado" ? "selected" : ""}>Completado</option>
+                    <option value="Pendiente" ${t.status === "Pendiente" ? "selected" : ""}>Pendiente</option>
+                  </select>
+                </td>
+                <td class="py-2.5 px-3 text-right">
+                  <button onclick="deleteProjectTask('${proj.id}', '${t.id}')" class="px-2.5 py-1 rounded bg-rose-950/70 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60">
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            `).join("") : `
+              <tr><td colspan="5" class="py-6 text-center text-slate-400">No hay tareas registradas en este proyecto.</td></tr>
+            `}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderResumenGeneralView() {
   const allProds = [];
   state.projects.forEach(p => {
@@ -715,6 +873,7 @@ function renderResumenGeneralView() {
                   <th class="py-2.5 px-3">Estado</th>
                   <th class="py-2.5 px-3">Take Off (Excel)</th>
                   <th class="py-2.5 px-3">Actividades</th>
+                  <th class="py-2.5 px-3">Tareas</th>
                   <th class="py-2.5 px-3">Producciones</th>
                   <th class="py-2.5 px-3 text-right">Ir</th>
                 </tr>
@@ -722,6 +881,7 @@ function renderResumenGeneralView() {
               <tbody>
                 ${state.projects.map(p => {
                   const actDone = (p.activities || []).filter(a => a.status === "Completado").length;
+                  const tskDone = (p.tasks || []).filter(t => t.status === "Completado").length;
                   return `
                     <tr class="border-b border-slate-800/70">
                       <td class="py-2.5 px-3 font-semibold text-white">${escapeHtml(p.name)}</td>
@@ -729,9 +889,10 @@ function renderResumenGeneralView() {
                       <td class="py-2.5 px-3 text-sky-300">${escapeHtml(p.status)}</td>
                       <td class="py-2.5 px-3 text-slate-200">${p.takeOffFile ? `${escapeHtml(p.takeOffFile.fileName)} (${p.takeOffFile.rowsCount})` : "Sin cargar"}</td>
                       <td class="py-2.5 px-3 text-slate-200">${actDone}/${(p.activities || []).length}</td>
+                      <td class="py-2.5 px-3 text-slate-200">${tskDone}/${(p.tasks || []).length}</td>
                       <td class="py-2.5 px-3 text-slate-200">${(p.productions || []).length}</td>
                       <td class="py-2.5 px-3 text-right">
-                        <button onclick="openProjectSection('${p.id}', 'resumen_proyecto')" class="px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-semibold">Abrir</button>
+                        <button onclick="jumpToProjectBlock('${p.id}', 'sec-resumen-proyecto')" class="px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-semibold">Abrir</button>
                       </td>
                     </tr>
                   `;
@@ -784,28 +945,34 @@ function renderResumenGeneralView() {
 }
 
 function renderTareasView() {
+  const allTasks = getAllProjectTasks();
+  const selProj = getSelectedProject();
   return `
     <div class="panel p-6 space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 class="text-xl font-bold text-white">Tareas Operativas</h1>
-          <p class="text-xs text-slate-400">Seguimiento de tareas vinculadas a los proyectos.</p>
+          <h1 class="text-xl font-bold text-white">Tareas por Proyecto</h1>
+          <p class="text-xs text-slate-400">Todas las tareas están vinculadas a su respectivo proyecto.</p>
         </div>
-        <button onclick="openTaskModal()" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">+ Nueva Tarea</button>
+        ${selProj ? `<button onclick="openProjectTaskModal('${selProj.id}')" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">+ Nueva Tarea</button>` : ""}
       </div>
       <div class="space-y-2.5">
-        ${state.tasks.map(t => {
-          const p = state.projects.find(pr => pr.id === t.projectId);
-          return `
-            <div class="panel-2 p-3.5 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-sm font-semibold text-white">${escapeHtml(t.title)}</div>
-                <div class="text-xs text-slate-400">Proyecto: ${escapeHtml(p ? p.name : "General")} · Responsable: ${escapeHtml(t.owner)}</div>
-              </div>
+        ${allTasks.length ? allTasks.map(({ project: p, task: t }) => `
+          <div class="panel-2 p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-semibold text-white">${escapeHtml(t.title)}</div>
+              <div class="text-xs text-slate-400">Proyecto: <strong class="text-sky-300">${escapeHtml(p.name)}</strong> · Responsable: ${escapeHtml(t.owner)} · Prioridad: ${escapeHtml(t.priority || "Media")}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="jumpToProjectBlock('${p.id}', 'sec-tareas-proyecto')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">
+                Ver en Proyecto
+              </button>
               <span class="px-2.5 py-1 rounded text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30">${escapeHtml(t.status)}</span>
             </div>
-          `;
-        }).join("")}
+          </div>
+        `).join("") : `
+          <div class="panel-2 p-6 text-center text-xs text-slate-400">No hay tareas registradas en los proyectos.</div>
+        `}
       </div>
     </div>
   `;
@@ -816,7 +983,7 @@ function renderEquipoView() {
     <div class="panel p-6 space-y-4">
       <div>
         <h1 class="text-xl font-bold text-white">Equipo de Trabajo (${state.team.length} miembros)</h1>
-        <p class="text-xs text-slate-400">Miembros asignados a proyectos, producciones, take off y actividades.</p>
+        <p class="text-xs text-slate-400">Miembros asignados a proyectos, producciones, take off, actividades y tareas.</p>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         ${state.team.map(m => `
@@ -857,6 +1024,7 @@ function exportWorkspaceSummaryExcel() {
     TakeOff_Archivo: p.takeOffFile?.fileName || "No cargado",
     TakeOff_Filas: p.takeOffFile?.rowsCount || 0,
     Actividades_Total: (p.activities || []).length,
+    Tareas_Total: (p.tasks || []).length,
     Producciones_Total: (p.productions || []).length
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(projRows), "Resumen_Proyectos");
@@ -889,19 +1057,18 @@ function selectProject(id) {
   renderWorkspace();
 }
 
-function setProjectSubTab(subTab) {
-  state.projectSubTab = subTab;
-  saveState();
-  renderWorkspace();
-}
-
-function openProjectSection(projectId, subTab) {
+function jumpToProjectBlock(projectId, sectionId) {
   if (projectId) state.selectedProjectId = projectId;
-  state.projectSubTab = subTab;
   state.activeTab = "proyectos";
   saveState();
   document.querySelectorAll("#topNav .nav-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === "proyectos"));
   renderWorkspace();
+  if (sectionId) {
+    setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
 }
 
 function openModal(html) {
@@ -985,6 +1152,7 @@ function saveProjectForm(e, projectId) {
       description,
       takeOffFile: null,
       activities: [],
+      tasks: [],
       productions: []
     };
     state.projects.push(newProj);
@@ -1053,7 +1221,7 @@ function openProductionModal(projectId, prodId) {
                     ${slot.required ? "Requerido" : "Opcional"}
                   </span>
                 </div>
-                <div class="text-[11px] ${cur ? "text-emerald-300" : "text-slate-500"}" id="modal-excel-name-${slot.key}">
+                <div class="text-[11px] ${cur ? "text-emerald-300" : "text-slate-500"}">
                   ${cur ? `Actual: ${escapeHtml(cur.fileName)}` : "No cargado"}
                 </div>
                 <input type="file" accept=".xlsx,.xls,.csv" data-slot="${slot.key}" class="block w-full text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700" />
@@ -1152,7 +1320,7 @@ async function handleProjectTakeOffUpload(projectId, inputEl) {
 
   const file = inputEl.files[0];
   const parsed = await parseUploadedExcelFile(file, "Take Off");
-  const mappedItems = (parsed.previewRows || []).slice(0, 10).map((r, idx) => {
+  const mappedItems = (parsed.previewRows || []).slice(0, 12).map((r, idx) => {
     const vals = Object.values(r);
     return {
       code: String(vals[0] || `TO-${String(idx + 1).padStart(3, "0")}`),
@@ -1249,28 +1417,34 @@ function deleteActivity(projectId, actId) {
   showToast("Actividad eliminada.");
 }
 
-function openTaskModal() {
+function openProjectTaskModal(projectId) {
+  const proj = state.projects.find(p => p.id === projectId);
+  if (!proj) return;
   openModal(`
     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-      <h3 class="text-base font-bold text-white">Nueva Tarea</h3>
+      <h3 class="text-base font-bold text-white">Nueva Tarea en ${escapeHtml(proj.name)}</h3>
       <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
     </div>
-    <form onsubmit="saveTaskForm(event)" class="space-y-3">
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Proyecto</label>
-        <select name="projectId" class="input-dark">
-          ${state.projects.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join("")}
-        </select>
-      </div>
+    <form onsubmit="saveProjectTaskForm(event, '${projectId}')" class="space-y-3">
       <div>
         <label class="block text-xs text-slate-400 mb-1">Título de la Tarea *</label>
-        <input name="title" required class="input-dark" />
+        <input name="title" required placeholder="Ej. Confirmar despacho con logística" class="input-dark" />
       </div>
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Responsable</label>
-        <select name="owner" class="input-dark">
-          ${state.team.map(m => `<option value="${m.name}">${m.name}</option>`).join("")}
-        </select>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Responsable</label>
+          <select name="owner" class="input-dark">
+            ${state.team.map(m => `<option value="${m.name}">${m.name} (${m.fullName})</option>`).join("")}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Prioridad</label>
+          <select name="priority" class="input-dark">
+            <option value="Alta">Alta</option>
+            <option value="Media" selected>Media</option>
+            <option value="Baja">Baja</option>
+          </select>
+        </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-slate-800 text-xs text-slate-300">Cancelar</button>
@@ -1280,21 +1454,43 @@ function openTaskModal() {
   `);
 }
 
-function saveTaskForm(e) {
+function saveProjectTaskForm(e, projectId) {
   e.preventDefault();
+  const proj = state.projects.find(p => p.id === projectId);
+  if (!proj) return;
   const fd = new FormData(e.target);
-  state.tasks.push({
+  proj.tasks = proj.tasks || [];
+  proj.tasks.push({
     id: "tsk-" + Date.now(),
-    projectId: fd.get("projectId"),
     title: fd.get("title").trim(),
     owner: fd.get("owner"),
-    status: "En-Progreso",
-    priority: "Media"
+    priority: fd.get("priority") || "Media",
+    status: "En-Progreso"
   });
   saveState();
   closeModal();
   renderWorkspace();
-  showToast("Tarea agregada.");
+  showToast("Tarea agregada al proyecto.");
+}
+
+function updateProjectTaskStatus(projectId, taskId, status) {
+  const proj = state.projects.find(p => p.id === projectId);
+  const tsk = proj?.tasks?.find(t => t.id === taskId);
+  if (tsk) {
+    tsk.status = status;
+    saveState();
+    renderSidebar();
+    showToast("Estado de tarea actualizado.");
+  }
+}
+
+function deleteProjectTask(projectId, taskId) {
+  const proj = state.projects.find(p => p.id === projectId);
+  if (!proj) return;
+  proj.tasks = (proj.tasks || []).filter(t => t.id !== taskId);
+  saveState();
+  renderWorkspace();
+  showToast("Tarea eliminada.");
 }
 
 function escapeHtml(str) {
