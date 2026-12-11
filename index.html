@@ -4,126 +4,72 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TEAM 5 - Espacio de trabajo</title>
-  <style>
-    * { box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { margin: 0; background: #f4f6f9; color: #1f2937; }
-    .login-wrapper {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .login-card {
-      width: 100%;
-      max-width: 380px;
-      background: #ffffff;
-      padding: 28px;
-      border-radius: 10px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
-    }
-    .login-card h2 { margin: 0 0 8px; }
-    .login-card p { margin: 0 0 18px; color: #6b7280; font-size: 14px; }
-    .login-card label { display: block; font-size: 13px; margin-bottom: 6px; font-weight: bold; }
-    .login-card input {
-      width: 100%;
-      padding: 10px 12px;
-      margin-bottom: 14px;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 14px;
-    }
-    .login-card button {
-      width: 100%;
-      padding: 11px;
-      border: none;
-      border-radius: 6px;
-      background: #16a34a;
-      color: #ffffff;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .login-card button:disabled { opacity: 0.6; cursor: not-allowed; }
-    .error-msg { color: #dc2626; font-size: 13px; min-height: 18px; margin-top: 10px; }
-    .topbar {
-      background: #111827;
-      color: #ffffff;
-      padding: 14px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .topbar button {
-      padding: 8px 14px;
-      border: none;
-      border-radius: 6px;
-      background: #ef4444;
-      color: #ffffff;
-      cursor: pointer;
-    }
-    .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
-    .panel {
-      background: #ffffff;
-      padding: 20px;
-      border-radius: 10px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-    }
-    .panel textarea {
-      width: 100%;
-      min-height: 220px;
-      padding: 12px;
-      border: 1px solid #d1d5db;
-      border-radius: 6px;
-      font-size: 14px;
-      margin-bottom: 12px;
-    }
-    .save-btn {
-      padding: 10px 18px;
-      border: none;
-      border-radius: 6px;
-      background: #2563eb;
-      color: #ffffff;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .status-msg { margin-left: 12px; font-size: 14px; color: #059669; }
-  </style>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Pantalla de acceso: solo pide usuario y contraseña -->
+  <!-- Pantalla de inicio de sesión: solo solicita usuario y contraseña -->
   <section id="loginView" class="login-wrapper">
     <form id="loginForm" class="login-card">
       <h2>Acceso TEAM 5</h2>
       <p>Ingresa tu usuario y contraseña para abrir el espacio de trabajo.</p>
 
       <label for="usernameInput">Usuario</label>
-      <input id="usernameInput" type="text" autocomplete="username" placeholder="Ej. asilva" required />
+      <input
+        id="usernameInput"
+        type="text"
+        autocomplete="username"
+        placeholder="Ej. asilva"
+        required
+      />
 
       <label for="passwordInput">Contraseña</label>
-      <input id="passwordInput" type="password" autocomplete="current-password" placeholder="Tu contraseña" required />
+      <input
+        id="passwordInput"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Tu contraseña"
+        required
+      />
 
       <button id="loginBtn" type="submit">Iniciar sesión</button>
-      <div id="loginError" class="error-msg"></div>
+      <div id="loginError" class="error-msg" role="alert"></div>
     </form>
   </section>
 
-  <!-- Contenido protegido: oculto hasta que exista sesión válida en Supabase -->
-  <section id="workspaceView" style="display: none;">
+  <!-- Espacio de trabajo protegido: oculto hasta autenticar con Supabase -->
+  <section id="workspaceView" class="workspace-wrapper" style="display: none;">
     <header class="topbar">
-      <div>
+      <div class="topbar-left">
         <strong>TEAM 5</strong>
-        <span id="activeUserLabel" style="margin-left: 12px; font-size: 13px; color: #9ca3af;"></span>
+        <span id="activeUserLabel" class="user-badge"></span>
       </div>
-      <button id="logoutBtn" type="button">Cerrar sesión</button>
+      <button id="logoutBtn" type="button" class="logout-btn">Cerrar sesión</button>
     </header>
 
     <main class="container">
       <div id="workspaceContent" class="panel">
-        <h3>Notas y estado compartido</h3>
-        <textarea id="workspaceNotes" placeholder="Escribe aquí las notas del equipo..."></textarea>
-        <button id="saveWorkspaceBtn" class="save-btn" type="button">Guardar cambios</button>
-        <span id="saveStatus" class="status-msg"></span>
+        <div class="panel-header">
+          <div>
+            <h3>Estado y notas del equipo</h3>
+            <p class="panel-subtitle">Los cambios se sincronizan en la nube con Supabase.</p>
+          </div>
+          <span id="saveStatus" class="status-msg">Listo</span>
+        </div>
+
+        <label for="workspaceNotes" class="notes-label">Notas / Bitácora</label>
+        <textarea
+          id="workspaceNotes"
+          placeholder="Escribe aquí el estado, pendientes o notas del equipo..."
+        ></textarea>
+
+        <div class="panel-actions">
+          <button id="saveWorkspaceBtn" type="button" class="save-btn">
+            Guardar cambios
+          </button>
+          <button id="reloadWorkspaceBtn" type="button" class="secondary-btn">
+            Recargar desde nube
+          </button>
+        </div>
       </div>
     </main>
   </section>
