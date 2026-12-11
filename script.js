@@ -1,7 +1,3 @@
-/* =========================================
-   TEAM 5 – WORKSPACE COMPLETO + SUPABASE AUTH
-   ========================================= */
-
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cpZwwPc4HuhuxjIchTRlhA_-jVxe_ev";
 
@@ -41,9 +37,11 @@ const DEFAULT_STATE = {
     {
       id: "proj-1",
       name: "1401 BRICKELL SANTANDER",
-      description: "Proyecto principal del equipo con control de tareas, actividades, producciones y take off.",
+      description: "Proyecto con Take Off en Excel, actividades internas y producciones con pedido, oferta y archivos Excel.",
       owner: "asilva",
-      status: "en-progreso"
+      status: "en-progreso",
+      takeoffExcelName: "TakeOff_1401_Brickell.xlsx",
+      takeoffExcelRowsCount: 2
     }
   ],
   tasks: [
@@ -54,20 +52,12 @@ const DEFAULT_STATE = {
       assignee: "admin",
       priority: "alta",
       status: "completado"
-    },
-    {
-      id: "task-2",
-      title: "Revisar avances de actividades y take off",
-      projectId: "proj-1",
-      assignee: "david.zapata",
-      priority: "media",
-      status: "en-progreso"
     }
   ],
   activities: [
     {
       id: "actv-1",
-      title: "Revisión de planos y alcance inicial",
+      title: "Revisión de planos y alcance inicial del proyecto",
       projectId: "proj-1",
       assignee: "asilva",
       date: TODAY_ISO,
@@ -75,7 +65,7 @@ const DEFAULT_STATE = {
     },
     {
       id: "actv-2",
-      title: "Levantamiento de información en campo",
+      title: "Coordinación de programación de producción",
       projectId: "proj-1",
       assignee: "valery.z",
       date: TODAY_ISO,
@@ -85,30 +75,46 @@ const DEFAULT_STATE = {
   productions: [
     {
       id: "prod-1",
-      title: "Paquete de entregables semanales",
+      title: "Producción Lote 01 - Fachada",
       projectId: "proj-1",
-      assignee: "lvelasquez",
-      quantity: 12,
+      orderNumber: "PED-2026-001",
+      offer: "OF-1401-A",
       date: TODAY_ISO,
-      status: "en-progreso"
+      quantity: 24,
+      assignee: "lvelasquez",
+      status: "en-progreso",
+      scheduleFabFile: "Schedule_Fab_Lote01.xlsx",
+      reinforcementsFile: "Refuerzos_Lote01.xlsx",
+      sheetsFile: "",
+      glassFile: "Vidrios_Lote01.xlsx"
     }
   ],
   takeoffs: [
     {
       id: "to-1",
-      title: "Cuantificación de ítems base del proyecto",
+      title: "Módulo de fachada tipo A",
       projectId: "proj-1",
       assignee: "gcarmonat",
-      quantity: 150,
+      quantity: 120,
       unit: "und",
-      date: TODAY_ISO,
+      sourceFile: "TakeOff_1401_Brickell.xlsx",
       status: "en-progreso"
+    },
+    {
+      id: "to-2",
+      title: "Acristalamiento perimetral",
+      projectId: "proj-1",
+      assignee: "gcarmonat",
+      quantity: 340.5,
+      unit: "m2",
+      sourceFile: "TakeOff_1401_Brickell.xlsx",
+      status: "pendiente"
     }
   ],
   activity: [
     {
       id: "act-1",
-      text: "Workspace TEAM 5 inicializado con Resumen, Proyectos, Tareas, Actividades, Producciones y Take Off.",
+      text: "Workspace TEAM 5 configurado: Take Off Excel en Proyecto, Actividades dentro de Proyecto, Producciones con Pedido/Oferta/Fecha y Resumen por Proyecto y Producción.",
       time: new Date().toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" })
     }
   ]
@@ -142,19 +148,13 @@ const els = {
   views: Array.from(document.querySelectorAll(".workspace-view")),
 
   statTotalProjects: document.getElementById("statTotalProjects"),
-  statActiveTasks: document.getElementById("statActiveTasks"),
-  statTotalActivities: document.getElementById("statTotalActivities"),
   statTotalProductions: document.getElementById("statTotalProductions"),
+  statTotalActivities: document.getElementById("statTotalActivities"),
   statTotalTakeoffs: document.getElementById("statTotalTakeoffs"),
+  statActiveTasks: document.getElementById("statActiveTasks"),
   statMembers: document.getElementById("statMembers"),
 
-  resumenTaskProgress: document.getElementById("resumenTaskProgress"),
-  resumenTaskDetail: document.getElementById("resumenTaskDetail"),
-  resumenProductionUnits: document.getElementById("resumenProductionUnits"),
-  resumenTakeoffQty: document.getElementById("resumenTakeoffQty"),
-  resumenRemindersList: document.getElementById("resumenRemindersList"),
-  reportSummaryCounts: document.getElementById("reportSummaryCounts"),
-
+  filterProject: document.getElementById("filterProject"),
   filterStatus: document.getElementById("filterStatus"),
   filterMember: document.getElementById("filterMember"),
   searchWorkspace: document.getElementById("searchWorkspace"),
@@ -166,16 +166,33 @@ const els = {
   downloadReportExcelBtn: document.getElementById("downloadReportExcelBtn"),
 
   workspaceBanner: document.getElementById("workspaceBanner"),
-  projectsList: document.getElementById("projectsList"),
-  tasksTableBody: document.getElementById("tasksTableBody"),
-  activitiesTableBody: document.getElementById("activitiesTableBody"),
-  productionsTableBody: document.getElementById("productionsTableBody"),
-  takeoffTableBody: document.getElementById("takeoffTableBody"),
-  membersGrid: document.getElementById("membersGrid"),
+
+  // Resumen
+  resumenProjectSelect: document.getElementById("resumenProjectSelect"),
+  resumenTaskProgress: document.getElementById("resumenTaskProgress"),
+  resumenTaskDetail: document.getElementById("resumenTaskDetail"),
+  resumenProductionsCount: document.getElementById("resumenProductionsCount"),
+  resumenProductionUnits: document.getElementById("resumenProductionUnits"),
+  resumenTakeoffQty: document.getElementById("resumenTakeoffQty"),
+  resumenExcelFilesCount: document.getElementById("resumenExcelFilesCount"),
+  resumenByProjectBody: document.getElementById("resumenByProjectBody"),
+  resumenByProductionBody: document.getElementById("resumenByProductionBody"),
+  resumenRemindersList: document.getElementById("resumenRemindersList"),
   activityLogList: document.getElementById("activityLogList"),
 
-  // Modales Proyecto
+  // Proyectos
   openNewProjectModalBtn: document.getElementById("openNewProjectModalBtn"),
+  projectsList: document.getElementById("projectsList"),
+
+  // Tareas
+  openNewTaskModalBtn: document.getElementById("openNewTaskModalBtn"),
+  tasksTableBody: document.getElementById("tasksTableBody"),
+
+  // Equipo y Reportes
+  membersGrid: document.getElementById("membersGrid"),
+  reportSummaryCounts: document.getElementById("reportSummaryCounts"),
+
+  // Modal Proyecto
   projectModal: document.getElementById("projectModal"),
   projectModalTitle: document.getElementById("projectModalTitle"),
   closeProjectModalBtn: document.getElementById("closeProjectModalBtn"),
@@ -186,9 +203,47 @@ const els = {
   projectDescInput: document.getElementById("projectDescInput"),
   projectOwnerInput: document.getElementById("projectOwnerInput"),
   projectStatusInput: document.getElementById("projectStatusInput"),
+  projectTakeoffExcelInput: document.getElementById("projectTakeoffExcelInput"),
+  projectTakeoffPreview: document.getElementById("projectTakeoffPreview"),
 
-  // Modales Tarea
-  openNewTaskModalBtn: document.getElementById("openNewTaskModalBtn"),
+  // Modal Producción
+  productionModal: document.getElementById("productionModal"),
+  productionModalTitle: document.getElementById("productionModalTitle"),
+  closeProductionModalBtn: document.getElementById("closeProductionModalBtn"),
+  cancelProductionModalBtn: document.getElementById("cancelProductionModalBtn"),
+  productionForm: document.getElementById("productionForm"),
+  productionIdInput: document.getElementById("productionIdInput"),
+  productionProjectIdInput: document.getElementById("productionProjectIdInput"),
+  productionTitleInput: document.getElementById("productionTitleInput"),
+  productionOrderNumberInput: document.getElementById("productionOrderNumberInput"),
+  productionOfferInput: document.getElementById("productionOfferInput"),
+  productionDateInput: document.getElementById("productionDateInput"),
+  productionQtyInput: document.getElementById("productionQtyInput"),
+  productionAssigneeInput: document.getElementById("productionAssigneeInput"),
+  productionStatusInput: document.getElementById("productionStatusInput"),
+  prodScheduleFabFile: document.getElementById("prodScheduleFabFile"),
+  prodScheduleFabMeta: document.getElementById("prodScheduleFabMeta"),
+  prodReinforcementsFile: document.getElementById("prodReinforcementsFile"),
+  prodReinforcementsMeta: document.getElementById("prodReinforcementsMeta"),
+  prodSheetsFile: document.getElementById("prodSheetsFile"),
+  prodSheetsMeta: document.getElementById("prodSheetsMeta"),
+  prodGlassFile: document.getElementById("prodGlassFile"),
+  prodGlassMeta: document.getElementById("prodGlassMeta"),
+
+  // Modal Actividad
+  activityModal: document.getElementById("activityModal"),
+  activityModalTitle: document.getElementById("activityModalTitle"),
+  closeActivityModalBtn: document.getElementById("closeActivityModalBtn"),
+  cancelActivityModalBtn: document.getElementById("cancelActivityModalBtn"),
+  activityForm: document.getElementById("activityForm"),
+  activityIdInput: document.getElementById("activityIdInput"),
+  activityProjectIdInput: document.getElementById("activityProjectIdInput"),
+  activityTitleInput: document.getElementById("activityTitleInput"),
+  activityAssigneeInput: document.getElementById("activityAssigneeInput"),
+  activityDateInput: document.getElementById("activityDateInput"),
+  activityStatusInput: document.getElementById("activityStatusInput"),
+
+  // Modal Tarea
   taskModal: document.getElementById("taskModal"),
   taskModalTitle: document.getElementById("taskModalTitle"),
   closeTaskModalBtn: document.getElementById("closeTaskModalBtn"),
@@ -199,57 +254,23 @@ const els = {
   taskProjectInput: document.getElementById("taskProjectInput"),
   taskAssigneeInput: document.getElementById("taskAssigneeInput"),
   taskPriorityInput: document.getElementById("taskPriorityInput"),
-  taskStatusInput: document.getElementById("taskStatusInput"),
-
-  // Modales Actividad
-  openNewActivityModalBtn: document.getElementById("openNewActivityModalBtn"),
-  activityModal: document.getElementById("activityModal"),
-  activityModalTitle: document.getElementById("activityModalTitle"),
-  closeActivityModalBtn: document.getElementById("closeActivityModalBtn"),
-  cancelActivityModalBtn: document.getElementById("cancelActivityModalBtn"),
-  activityForm: document.getElementById("activityForm"),
-  activityIdInput: document.getElementById("activityIdInput"),
-  activityTitleInput: document.getElementById("activityTitleInput"),
-  activityProjectInput: document.getElementById("activityProjectInput"),
-  activityAssigneeInput: document.getElementById("activityAssigneeInput"),
-  activityDateInput: document.getElementById("activityDateInput"),
-  activityStatusInput: document.getElementById("activityStatusInput"),
-
-  // Modales Producción
-  openNewProductionModalBtn: document.getElementById("openNewProductionModalBtn"),
-  productionModal: document.getElementById("productionModal"),
-  productionModalTitle: document.getElementById("productionModalTitle"),
-  closeProductionModalBtn: document.getElementById("closeProductionModalBtn"),
-  cancelProductionModalBtn: document.getElementById("cancelProductionModalBtn"),
-  productionForm: document.getElementById("productionForm"),
-  productionIdInput: document.getElementById("productionIdInput"),
-  productionTitleInput: document.getElementById("productionTitleInput"),
-  productionProjectInput: document.getElementById("productionProjectInput"),
-  productionAssigneeInput: document.getElementById("productionAssigneeInput"),
-  productionQtyInput: document.getElementById("productionQtyInput"),
-  productionDateInput: document.getElementById("productionDateInput"),
-  productionStatusInput: document.getElementById("productionStatusInput"),
-
-  // Modales Take Off
-  openNewTakeoffModalBtn: document.getElementById("openNewTakeoffModalBtn"),
-  takeoffModal: document.getElementById("takeoffModal"),
-  takeoffModalTitle: document.getElementById("takeoffModalTitle"),
-  closeTakeoffModalBtn: document.getElementById("closeTakeoffModalBtn"),
-  cancelTakeoffModalBtn: document.getElementById("cancelTakeoffModalBtn"),
-  takeoffForm: document.getElementById("takeoffForm"),
-  takeoffIdInput: document.getElementById("takeoffIdInput"),
-  takeoffConceptInput: document.getElementById("takeoffConceptInput"),
-  takeoffProjectInput: document.getElementById("takeoffProjectInput"),
-  takeoffAssigneeInput: document.getElementById("takeoffAssigneeInput"),
-  takeoffQtyInput: document.getElementById("takeoffQtyInput"),
-  takeoffUnitInput: document.getElementById("takeoffUnitInput"),
-  takeoffStatusInput: document.getElementById("takeoffStatusInput")
+  taskStatusInput: document.getElementById("taskStatusInput")
 };
 
 let currentSession = null;
 let currentProfile = { username: "invitado", name: "Usuario", role: "integrante", email: "" };
 let appState = cloneState(DEFAULT_STATE);
 let isRendering = false;
+
+// Estado temporal al subir archivos Excel en modales
+let pendingProjectTakeoffRows = null;
+let pendingProjectTakeoffFileName = "";
+let pendingProdFiles = {
+  scheduleFabFile: "",
+  reinforcementsFile: "",
+  sheetsFile: "",
+  glassFile: ""
+};
 
 function cloneState(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -358,8 +379,8 @@ function logActivity(text) {
     text,
     time
   });
-  if (appState.activity.length > 50) {
-    appState.activity = appState.activity.slice(0, 50);
+  if (appState.activity.length > 60) {
+    appState.activity = appState.activity.slice(0, 60);
   }
 }
 
@@ -450,828 +471,82 @@ async function saveStateToSupabase() {
   }
 }
 
-function getFilteredData() {
+// Lectura de archivos Excel (.xlsx / .xls / .csv) con SheetJS
+function parseExcelFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!window.XLSX) {
+      reject(new Error("Librería XLSX no disponible."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const workbook = window.XLSX.read(data, { type: "array" });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+        const rows = window.XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+        resolve(rows);
+      } catch (err) {
+        reject(err);
+      }
+    };
+    reader.onerror = () => reject(new Error("Error leyendo archivo Excel."));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function mapRowsToTakeoffItems(rows, projectId, fileName, assignee) {
+  return rows
+    .map((r, idx) => {
+      const concept =
+        r.Concepto || r.concepto || r.Item || r.item || r.Descripción || r.Descripcion || r.Nombre || r.nombre ||
+        Object.values(r)[0] || `Ítem Excel #${idx + 1}`;
+      const rawQty =
+        r.Cantidad || r.cantidad || r.Qty || r.qty || r.Total || r.total || 1;
+      const qty = Number(String(rawQty).replace(",", "."));
+      const unit =
+        r.Unidad || r.unidad || r.Unit || r.unit || r.UM || "und";
+      return {
+        id: `to-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+        title: String(concept).trim(),
+        projectId,
+        assignee: String(r.Responsable || r.responsable || assignee || currentProfile.username || "admin").trim(),
+        quantity: Number.isFinite(qty) ? qty : 1,
+        unit: String(unit).trim() || "und",
+        sourceFile: fileName,
+        status: "pendiente"
+      };
+    })
+    .filter((item) => item.title.length > 0);
+}
+
+function syncProjectSelects() {
+  const projOptions = appState.projects
+    .map((p) => `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)}</option>`)
+    .join("");
+
+  if (els.filterProject) {
+    const prev = els.filterProject.value || "all";
+    els.filterProject.innerHTML = `<option value="all">Todos los proyectos</option>${projOptions}`;
+    els.filterProject.value = appState.projects.some((p) => p.id === prev) ? prev : "all";
+  }
+
+  if (els.resumenProjectSelect) {
+    const prevR = els.resumenProjectSelect.value || "all";
+    els.resumenProjectSelect.innerHTML = `<option value="all">Todos los proyectos</option>${projOptions}`;
+    els.resumenProjectSelect.value = appState.projects.some((p) => p.id === prevR) ? prevR : "all";
+  }
+
+  if (els.taskProjectInput) {
+    const prevT = els.taskProjectInput.value || appState.projects[0]?.id || "";
+    els.taskProjectInput.innerHTML = projOptions || `<option value="">Sin proyecto</option>`;
+    if (prevT) els.taskProjectInput.value = prevT;
+  }
+}
+
+function getFilteredWorkspace() {
+  const projFilter = els.filterProject ? els.filterProject.value : "all";
   const statusFilter = els.filterStatus ? els.filterStatus.value : "all";
   const memberFilter = els.filterMember ? els.filterMember.value : "all";
-  const query = String(els.searchWorkspace ? els.searchWorkspace.value : "").trim().toLowerCase();
-
-  const getProjectName = (projectId) => {
-    const found = appState.projects.find((p) => p.id === projectId);
-    return found ? found.name : "General";
-  };
-
-  const filteredProjects = appState.projects.filter((p) => {
-    const matchStatus = statusFilter === "all" || p.status === statusFilter;
-    const matchMember = memberFilter === "all" || p.owner === memberFilter;
-    const matchQuery =
-      !query ||
-      String(p.name || "").toLowerCase().includes(query) ||
-      String(p.description || "").toLowerCase().includes(query) ||
-      String(p.owner || "").toLowerCase().includes(query);
-    return matchStatus && matchMember && matchQuery;
-  });
-
-  const filteredTasks = appState.tasks.filter((t) => {
-    const matchStatus = statusFilter === "all" || t.status === statusFilter;
-    const matchMember = memberFilter === "all" || t.assignee === memberFilter;
-    const matchQuery =
-      !query ||
-      String(t.title || "").toLowerCase().includes(query) ||
-      String(t.assignee || "").toLowerCase().includes(query) ||
-      getProjectName(t.projectId).toLowerCase().includes(query);
-    return matchStatus && matchMember && matchQuery;
-  });
-
-  const filteredActivities = appState.activities.filter((a) => {
-    const matchStatus = statusFilter === "all" || a.status === statusFilter;
-    const matchMember = memberFilter === "all" || a.assignee === memberFilter;
-    const matchQuery =
-      !query ||
-      String(a.title || "").toLowerCase().includes(query) ||
-      String(a.assignee || "").toLowerCase().includes(query) ||
-      getProjectName(a.projectId).toLowerCase().includes(query);
-    return matchStatus && matchMember && matchQuery;
-  });
-
-  const filteredProductions = appState.productions.filter((pr) => {
-    const matchStatus = statusFilter === "all" || pr.status === statusFilter;
-    const matchMember = memberFilter === "all" || pr.assignee === memberFilter;
-    const matchQuery =
-      !query ||
-      String(pr.title || "").toLowerCase().includes(query) ||
-      String(pr.assignee || "").toLowerCase().includes(query) ||
-      getProjectName(pr.projectId).toLowerCase().includes(query);
-    return matchStatus && matchMember && matchQuery;
-  });
-
-  const filteredTakeoffs = appState.takeoffs.filter((to) => {
-    const matchStatus = statusFilter === "all" || to.status === statusFilter;
-    const matchMember = memberFilter === "all" || to.assignee === memberFilter;
-    const matchQuery =
-      !query ||
-      String(to.title || "").toLowerCase().includes(query) ||
-      String(to.unit || "").toLowerCase().includes(query) ||
-      String(to.assignee || "").toLowerCase().includes(query) ||
-      getProjectName(to.projectId).toLowerCase().includes(query);
-    return matchStatus && matchMember && matchQuery;
-  });
-
-  return {
-    filteredProjects,
-    filteredTasks,
-    filteredActivities,
-    filteredProductions,
-    filteredTakeoffs
-  };
-}
-
-function renderWorkspace() {
-  if (isRendering) return;
-  isRendering = true;
-
-  try {
-    const roleLabel = getRoleLabel(currentProfile.role);
-    if (els.currentUserBadge) {
-      els.currentUserBadge.textContent = `${currentProfile.username} (${currentProfile.name})`;
-    }
-    if (els.currentRoleBadge) {
-      els.currentRoleBadge.textContent = `Rol: ${roleLabel}`;
-    }
-
-    const canProj = canManageProjects();
-    if (els.openNewProjectModalBtn) {
-      els.openNewProjectModalBtn.style.display = canProj ? "inline-flex" : "none";
-    }
-
-    const totalProjects = appState.projects.length;
-    const completedTasks = appState.tasks.filter((t) => t.status === "completado").length;
-    const activeTasks = appState.tasks.filter((t) => t.status !== "completado").length;
-    const totalActivities = appState.activities.length;
-    const totalProductions = appState.productions.length;
-    const totalTakeoffs = appState.takeoffs.length;
-
-    if (els.statTotalProjects) els.statTotalProjects.textContent = String(totalProjects);
-    if (els.statActiveTasks) els.statActiveTasks.textContent = String(activeTasks);
-    if (els.statTotalActivities) els.statTotalActivities.textContent = String(totalActivities);
-    if (els.statTotalProductions) els.statTotalProductions.textContent = String(totalProductions);
-    if (els.statTotalTakeoffs) els.statTotalTakeoffs.textContent = String(totalTakeoffs);
-    if (els.statMembers) els.statMembers.textContent = String(TEAM_MEMBERS.length);
-
-    // Resumen KPIs
-    const pctTasks =
-      appState.tasks.length > 0 ? Math.round((completedTasks / appState.tasks.length) * 100) : 0;
-    if (els.resumenTaskProgress) els.resumenTaskProgress.textContent = `${pctTasks}%`;
-    if (els.resumenTaskDetail) {
-      els.resumenTaskDetail.textContent = `${completedTasks} de ${appState.tasks.length} tareas completadas`;
-    }
-
-    const sumProd = appState.productions.reduce((acc, item) => acc + (Number(item.quantity) || 0), 0);
-    if (els.resumenProductionUnits) els.resumenProductionUnits.textContent = String(sumProd);
-
-    const sumTakeoff = appState.takeoffs.reduce((acc, item) => acc + (Number(item.quantity) || 0), 0);
-    if (els.resumenTakeoffQty) els.resumenTakeoffQty.textContent = String(sumTakeoff);
-
-    // Recordatorios en Resumen
-    if (els.resumenRemindersList) {
-      const pendingItems = [
-        ...appState.tasks
-          .filter((t) => t.status !== "completado")
-          .map((t) => ({ text: `[Tarea] ${t.title}`, meta: t.assignee })),
-        ...appState.activities
-          .filter((a) => a.status !== "completado")
-          .map((a) => ({ text: `[Actividad] ${a.title}`, meta: a.assignee }))
-      ].slice(0, 6);
-
-      if (pendingItems.length === 0) {
-        els.resumenRemindersList.innerHTML = `<li class="activity-item"><span>Sin pendientes abiertos.</span><span class="muted">Al día</span></li>`;
-      } else {
-        els.resumenRemindersList.innerHTML = pendingItems
-          .map(
-            (p) =>
-              `<li class="activity-item"><span>${escapeHtml(p.text)}</span><span class="muted">${escapeHtml(p.meta)}</span></li>`
-          )
-          .join("");
-      }
-    }
-
-    const {
-      filteredProjects,
-      filteredTasks,
-      filteredActivities,
-      filteredProductions,
-      filteredTakeoffs
-    } = getFilteredData();
-
-    const getProjectName = (projectId) => {
-      const found = appState.projects.find((p) => p.id === projectId);
-      return found ? found.name : "General";
-    };
-
-    // Proyectos
-    if (els.projectsList) {
-      if (filteredProjects.length === 0) {
-        els.projectsList.innerHTML = `<div class="card"><p class="muted">No hay proyectos que coincidan con el filtro actual.</p></div>`;
-      } else {
-        els.projectsList.innerHTML = filteredProjects
-          .map(
-            (proj) => `
-            <article class="item-card">
-              <div>
-                <div class="item-card-header">
-                  <h3 class="item-card-title">${escapeHtml(proj.name)}</h3>
-                  <span class="badge status-${escapeHtml(proj.status)}">${escapeHtml(proj.status)}</span>
-                </div>
-                <p class="muted" style="margin-top:0.45rem;">${escapeHtml(proj.description || "Sin descripción")}</p>
-              </div>
-              <div>
-                <div class="item-card-meta">
-                  <span>Responsable: <strong>${escapeHtml(proj.owner)}</strong></span>
-                </div>
-                ${
-                  canProj
-                    ? `<div class="item-card-actions">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="editProject('${escapeAttr(proj.id)}')">Editar</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteProject('${escapeAttr(proj.id)}')">Eliminar</button>
-                      </div>`
-                    : `<div class="item-card-meta" style="margin-top:0.45rem;"><span>Vista de ${escapeHtml(roleLabel)}</span></div>`
-                }
-              </div>
-            </article>
-          `
-          )
-          .join("");
-      }
-    }
-
-    // Tareas
-    if (els.tasksTableBody) {
-      if (filteredTasks.length === 0) {
-        els.tasksTableBody.innerHTML = `<tr><td colspan="6" class="muted">No hay tareas que coincidan con el filtro actual.</td></tr>`;
-      } else {
-        els.tasksTableBody.innerHTML = filteredTasks
-          .map(
-            (task) => `
-            <tr>
-              <td><strong>${escapeHtml(task.title)}</strong></td>
-              <td>${escapeHtml(getProjectName(task.projectId))}</td>
-              <td>${escapeHtml(task.assignee)}</td>
-              <td><span class="badge priority-${escapeHtml(task.priority)}">${escapeHtml(task.priority)}</span></td>
-              <td><span class="badge status-${escapeHtml(task.status)}">${escapeHtml(task.status)}</span></td>
-              <td>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="editTask('${escapeAttr(task.id)}')">Editar</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteTask('${escapeAttr(task.id)}')">Eliminar</button>
-              </td>
-            </tr>
-          `
-          )
-          .join("");
-      }
-    }
-
-    // Actividades
-    if (els.activitiesTableBody) {
-      if (filteredActivities.length === 0) {
-        els.activitiesTableBody.innerHTML = `<tr><td colspan="6" class="muted">No hay actividades registradas.</td></tr>`;
-      } else {
-        els.activitiesTableBody.innerHTML = filteredActivities
-          .map(
-            (act) => `
-            <tr>
-              <td><strong>${escapeHtml(act.title)}</strong></td>
-              <td>${escapeHtml(getProjectName(act.projectId))}</td>
-              <td>${escapeHtml(act.assignee)}</td>
-              <td>${escapeHtml(act.date || TODAY_ISO)}</td>
-              <td><span class="badge status-${escapeHtml(act.status)}">${escapeHtml(act.status)}</span></td>
-              <td>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="editActivityItem('${escapeAttr(act.id)}')">Editar</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteActivityItem('${escapeAttr(act.id)}')">Eliminar</button>
-              </td>
-            </tr>
-          `
-          )
-          .join("");
-      }
-    }
-
-    // Producciones
-    if (els.productionsTableBody) {
-      if (filteredProductions.length === 0) {
-        els.productionsTableBody.innerHTML = `<tr><td colspan="7" class="muted">No hay producciones registradas.</td></tr>`;
-      } else {
-        els.productionsTableBody.innerHTML = filteredProductions
-          .map(
-            (pr) => `
-            <tr>
-              <td><strong>${escapeHtml(pr.title)}</strong></td>
-              <td>${escapeHtml(getProjectName(pr.projectId))}</td>
-              <td>${escapeHtml(pr.assignee)}</td>
-              <td><strong>${escapeHtml(String(pr.quantity ?? 0))}</strong></td>
-              <td>${escapeHtml(pr.date || TODAY_ISO)}</td>
-              <td><span class="badge status-${escapeHtml(pr.status)}">${escapeHtml(pr.status)}</span></td>
-              <td>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="editProductionItem('${escapeAttr(pr.id)}')">Editar</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteProductionItem('${escapeAttr(pr.id)}')">Eliminar</button>
-              </td>
-            </tr>
-          `
-          )
-          .join("");
-      }
-    }
-
-    // Take Off
-    if (els.takeoffTableBody) {
-      if (filteredTakeoffs.length === 0) {
-        els.takeoffTableBody.innerHTML = `<tr><td colspan="7" class="muted">No hay ítems de Take Off registrados.</td></tr>`;
-      } else {
-        els.takeoffTableBody.innerHTML = filteredTakeoffs
-          .map(
-            (to) => `
-            <tr>
-              <td><strong>${escapeHtml(to.title)}</strong></td>
-              <td>${escapeHtml(getProjectName(to.projectId))}</td>
-              <td>${escapeHtml(to.assignee)}</td>
-              <td><strong>${escapeHtml(String(to.quantity ?? 0))}</strong></td>
-              <td>${escapeHtml(to.unit || "und")}</td>
-              <td><span class="badge status-${escapeHtml(to.status)}">${escapeHtml(to.status)}</span></td>
-              <td>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="editTakeoffItem('${escapeAttr(to.id)}')">Editar</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteTakeoffItem('${escapeAttr(to.id)}')">Eliminar</button>
-              </td>
-            </tr>
-          `
-          )
-          .join("");
-      }
-    }
-
-    // Equipo y Roles
-    if (els.membersGrid) {
-      els.membersGrid.innerHTML = TEAM_MEMBERS.map(
-        (m) => `
-          <article class="item-card">
-            <div>
-              <div class="item-card-header">
-                <h3 class="item-card-title">${escapeHtml(m.name)}</h3>
-                <span class="role-badge">${escapeHtml(getRoleLabel(m.role))}</span>
-              </div>
-              <p class="muted" style="margin-top:0.35rem;">Usuario: <code>${escapeHtml(m.username)}</code></p>
-              <p class="muted">Correo Auth: <code>${escapeHtml(m.username)}@team5.local</code></p>
-            </div>
-          </article>
-        `
-      ).join("");
-    }
-
-    // Bitácora
-    if (els.activityLogList) {
-      els.activityLogList.innerHTML = appState.activity
-        .map(
-          (item) => `
-            <li class="activity-item">
-              <span>${escapeHtml(item.text)}</span>
-              <span class="muted">${escapeHtml(item.time)}</span>
-            </li>
-          `
-        )
-        .join("");
-    }
-
-    // Resumen Reportes
-    if (els.reportSummaryCounts) {
-      els.reportSummaryCounts.innerHTML = `
-        <div class="stat-box"><span class="stat-label">Proyectos</span><span class="stat-value">${totalProjects}</span></div>
-        <div class="stat-box"><span class="stat-label">Tareas</span><span class="stat-value">${appState.tasks.length}</span></div>
-        <div class="stat-box"><span class="stat-label">Actividades</span><span class="stat-value">${totalActivities}</span></div>
-        <div class="stat-box"><span class="stat-label">Producciones</span><span class="stat-value">${totalProductions}</span></div>
-        <div class="stat-box"><span class="stat-label">Take Off</span><span class="stat-value">${totalTakeoffs}</span></div>
-      `;
-    }
-  } finally {
-    isRendering = false;
-  }
-}
-
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
-function escapeAttr(str) {
-  return String(str ?? "").replaceAll("'", "\\'").replaceAll('"', "&quot;");
-}
-
-function populateProjectSelect(selectEl, selectedId = "") {
-  if (!selectEl) return;
-  if (appState.projects.length === 0) {
-    selectEl.innerHTML = `<option value="">Sin proyecto</option>`;
-    return;
-  }
-  selectEl.innerHTML = appState.projects
-    .map((p) => `<option value="${escapeAttr(p.id)}" ${p.id === selectedId ? "selected" : ""}>${escapeHtml(p.name)}</option>`)
-    .join("");
-}
-
-// Modales CRUD
-function openProjectModal(project = null) {
-  if (!canManageProjects()) {
-    showBanner("Solo Administrador o Líder pueden crear o editar proyectos.");
-    return;
-  }
-  if (!els.projectModal) return;
-  els.projectModalTitle.textContent = project ? "Editar Proyecto" : "Nuevo Proyecto";
-  els.projectIdInput.value = project ? project.id : "";
-  els.projectNameInput.value = project ? project.name : "";
-  els.projectDescInput.value = project ? project.description || "" : "";
-  els.projectOwnerInput.value = project ? project.owner : currentProfile.username || "asilva";
-  els.projectStatusInput.value = project ? project.status : "pendiente";
-  els.projectModal.style.display = "flex";
-}
-
-function closeProjectModal() {
-  if (els.projectModal) els.projectModal.style.display = "none";
-}
-
-function openTaskModal(task = null) {
-  if (!els.taskModal) return;
-  populateProjectSelect(els.taskProjectInput, task ? task.projectId : appState.projects[0]?.id || "");
-  els.taskModalTitle.textContent = task ? "Editar Tarea" : "Nueva Tarea";
-  els.taskIdInput.value = task ? task.id : "";
-  els.taskTitleInput.value = task ? task.title : "";
-  els.taskAssigneeInput.value = task ? task.assignee : currentProfile.username || "david.zapata";
-  els.taskPriorityInput.value = task ? task.priority : "media";
-  els.taskStatusInput.value = task ? task.status : "pendiente";
-  els.taskModal.style.display = "flex";
-}
-
-function closeTaskModal() {
-  if (els.taskModal) els.taskModal.style.display = "none";
-}
-
-function openActivityModal(item = null) {
-  if (!els.activityModal) return;
-  populateProjectSelect(els.activityProjectInput, item ? item.projectId : appState.projects[0]?.id || "");
-  els.activityModalTitle.textContent = item ? "Editar Actividad" : "Nueva Actividad";
-  els.activityIdInput.value = item ? item.id : "";
-  els.activityTitleInput.value = item ? item.title : "";
-  els.activityAssigneeInput.value = item ? item.assignee : currentProfile.username || "asilva";
-  els.activityDateInput.value = item ? item.date || TODAY_ISO : TODAY_ISO;
-  els.activityStatusInput.value = item ? item.status : "pendiente";
-  els.activityModal.style.display = "flex";
-}
-
-function closeActivityModal() {
-  if (els.activityModal) els.activityModal.style.display = "none";
-}
-
-function openProductionModal(item = null) {
-  if (!els.productionModal) return;
-  populateProjectSelect(els.productionProjectInput, item ? item.projectId : appState.projects[0]?.id || "");
-  els.productionModalTitle.textContent = item ? "Editar Producción" : "Nueva Producción";
-  els.productionIdInput.value = item ? item.id : "";
-  els.productionTitleInput.value = item ? item.title : "";
-  els.productionAssigneeInput.value = item ? item.assignee : currentProfile.username || "lvelasquez";
-  els.productionQtyInput.value = item ? String(item.quantity ?? 1) : "1";
-  els.productionDateInput.value = item ? item.date || TODAY_ISO : TODAY_ISO;
-  els.productionStatusInput.value = item ? item.status : "en-progreso";
-  els.productionModal.style.display = "flex";
-}
-
-function closeProductionModal() {
-  if (els.productionModal) els.productionModal.style.display = "none";
-}
-
-function openTakeoffModal(item = null) {
-  if (!els.takeoffModal) return;
-  populateProjectSelect(els.takeoffProjectInput, item ? item.projectId : appState.projects[0]?.id || "");
-  els.takeoffModalTitle.textContent = item ? "Editar Ítem Take Off" : "Nuevo Ítem Take Off";
-  els.takeoffIdInput.value = item ? item.id : "";
-  els.takeoffConceptInput.value = item ? item.title : "";
-  els.takeoffAssigneeInput.value = item ? item.assignee : currentProfile.username || "gcarmonat";
-  els.takeoffQtyInput.value = item ? String(item.quantity ?? 1) : "1";
-  els.takeoffUnitInput.value = item ? item.unit || "und" : "und";
-  els.takeoffStatusInput.value = item ? item.status : "pendiente";
-  els.takeoffModal.style.display = "flex";
-}
-
-function closeTakeoffModal() {
-  if (els.takeoffModal) els.takeoffModal.style.display = "none";
-}
-
-// Acciones globales
-window.editProject = function (id) {
-  const found = appState.projects.find((p) => p.id === id);
-  if (found) openProjectModal(found);
-};
-
-window.deleteProject = async function (id) {
-  if (!canManageProjects()) return;
-  appState.projects = appState.projects.filter((p) => p.id !== id);
-  appState.tasks = appState.tasks.filter((t) => t.projectId !== id);
-  logActivity(`${currentProfile.username} eliminó un proyecto.`);
-  renderWorkspace();
-  await saveStateToSupabase();
-};
-
-window.editTask = function (id) {
-  const found = appState.tasks.find((t) => t.id === id);
-  if (found) openTaskModal(found);
-};
-
-window.deleteTask = async function (id) {
-  appState.tasks = appState.tasks.filter((t) => t.id !== id);
-  logActivity(`${currentProfile.username} eliminó una tarea.`);
-  renderWorkspace();
-  await saveStateToSupabase();
-};
-
-window.editActivityItem = function (id) {
-  const found = appState.activities.find((a) => a.id === id);
-  if (found) openActivityModal(found);
-};
-
-window.deleteActivityItem = async function (id) {
-  appState.activities = appState.activities.filter((a) => a.id !== id);
-  logActivity(`${currentProfile.username} eliminó una actividad.`);
-  renderWorkspace();
-  await saveStateToSupabase();
-};
-
-window.editProductionItem = function (id) {
-  const found = appState.productions.find((p) => p.id === id);
-  if (found) openProductionModal(found);
-};
-
-window.deleteProductionItem = async function (id) {
-  appState.productions = appState.productions.filter((p) => p.id !== id);
-  logActivity(`${currentProfile.username} eliminó una producción.`);
-  renderWorkspace();
-  await saveStateToSupabase();
-};
-
-window.editTakeoffItem = function (id) {
-  const found = appState.takeoffs.find((t) => t.id === id);
-  if (found) openTakeoffModal(found);
-};
-
-window.deleteTakeoffItem = async function (id) {
-  appState.takeoffs = appState.takeoffs.filter((t) => t.id !== id);
-  logActivity(`${currentProfile.username} eliminó un ítem de Take Off.`);
-  renderWorkspace();
-  await saveStateToSupabase();
-};
-
-function exportToExcel() {
-  if (!window.XLSX) {
-    showBanner("La librería de Excel no se cargó.");
-    return;
-  }
-  const wb = window.XLSX.utils.book_new();
-  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(appState.projects), "Proyectos");
-  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(appState.tasks), "Tareas");
-  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(appState.activities), "Actividades");
-  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(appState.productions), "Producciones");
-  window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(appState.takeoffs), "TakeOff");
-  window.XLSX.writeFile(wb, "TEAM5_Workspace_Completo.xlsx");
-  logActivity(`${currentProfile.username} exportó el reporte completo a Excel.`);
-  renderWorkspace();
-}
-
-function bindEvents() {
-  if (els.loginForm) {
-    els.loginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      clearLoginError();
-
-      if (!supabaseClient) {
-        showLoginError("No se pudo inicializar el cliente de Supabase.");
-        return;
-      }
-
-      const email = resolveEmailFromInput(els.loginUser?.value);
-      const password = String(els.loginPass?.value || "");
-
-      if (!email || !password) {
-        showLoginError("Ingresa tu usuario y contraseña.");
-        return;
-      }
-
-      if (els.loginSubmitBtn) {
-        els.loginSubmitBtn.disabled = true;
-        els.loginSubmitBtn.textContent = "Ingresando...";
-      }
-
-      try {
-        const { data, error } = await supabaseClient.auth.signInWithPassword({
-          email,
-          password
-        });
-
-        if (error) {
-          showLoginError(error.message || "Credenciales inválidas.");
-          return;
-        }
-
-        if (data?.session) {
-          currentSession = data.session;
-          currentProfile = resolveProfileFromUser(data.session.user);
-          showAppView();
-          await loadStateFromSupabase();
-          renderWorkspace();
-        }
-      } catch (err) {
-        showLoginError("Ocurrió un error al intentar iniciar sesión.");
-        console.error(err);
-      } finally {
-        if (els.loginSubmitBtn) {
-          els.loginSubmitBtn.disabled = false;
-          els.loginSubmitBtn.textContent = "Entrar al Workspace";
-        }
-      }
-    });
-  }
-
-  if (els.logoutBtn) {
-    els.logoutBtn.addEventListener("click", async () => {
-      if (supabaseClient) {
-        await supabaseClient.auth.signOut();
-      }
-      currentSession = null;
-      showLoginView();
-    });
-  }
-
-  els.navTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      if (tab.dataset.view) switchView(tab.dataset.view);
-    });
-  });
-
-  [els.filterStatus, els.filterMember, els.searchWorkspace].forEach((input) => {
-    if (input) {
-      input.addEventListener("input", renderWorkspace);
-      input.addEventListener("change", renderWorkspace);
-    }
-  });
-
-  if (els.resetFiltersBtn) {
-    els.resetFiltersBtn.addEventListener("click", () => {
-      if (els.filterStatus) els.filterStatus.value = "all";
-      if (els.filterMember) els.filterMember.value = "all";
-      if (els.searchWorkspace) els.searchWorkspace.value = "";
-      renderWorkspace();
-    });
-  }
-
-  if (els.syncNowBtn) {
-    els.syncNowBtn.addEventListener("click", async () => {
-      await loadStateFromSupabase();
-      renderWorkspace();
-    });
-  }
-
-  if (els.exportExcelBtn) els.exportExcelBtn.addEventListener("click", exportToExcel);
-  if (els.downloadReportExcelBtn) els.downloadReportExcelBtn.addEventListener("click", exportToExcel);
-
-  // Proyecto
-  if (els.openNewProjectModalBtn) els.openNewProjectModalBtn.addEventListener("click", () => openProjectModal(null));
-  if (els.closeProjectModalBtn) els.closeProjectModalBtn.addEventListener("click", closeProjectModal);
-  if (els.cancelProjectModalBtn) els.cancelProjectModalBtn.addEventListener("click", closeProjectModal);
-  if (els.projectForm) {
-    els.projectForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (!canManageProjects()) return;
-      const id = els.projectIdInput.value || `proj-${Date.now()}`;
-      const idx = appState.projects.findIndex((p) => p.id === id);
-      const item = {
-        id,
-        name: els.projectNameInput.value.trim(),
-        description: els.projectDescInput.value.trim(),
-        owner: els.projectOwnerInput.value,
-        status: els.projectStatusInput.value
-      };
-      if (idx >= 0) {
-        appState.projects[idx] = item;
-        logActivity(`${currentProfile.username} actualizó el proyecto "${item.name}".`);
-      } else {
-        appState.projects.unshift(item);
-        logActivity(`${currentProfile.username} creó el proyecto "${item.name}".`);
-      }
-      closeProjectModal();
-      renderWorkspace();
-      await saveStateToSupabase();
-    });
-  }
-
-  // Tarea
-  if (els.openNewTaskModalBtn) els.openNewTaskModalBtn.addEventListener("click", () => openTaskModal(null));
-  if (els.closeTaskModalBtn) els.closeTaskModalBtn.addEventListener("click", closeTaskModal);
-  if (els.cancelTaskModalBtn) els.cancelTaskModalBtn.addEventListener("click", closeTaskModal);
-  if (els.taskForm) {
-    els.taskForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = els.taskIdInput.value || `task-${Date.now()}`;
-      const idx = appState.tasks.findIndex((t) => t.id === id);
-      const item = {
-        id,
-        title: els.taskTitleInput.value.trim(),
-        projectId: els.taskProjectInput.value,
-        assignee: els.taskAssigneeInput.value,
-        priority: els.taskPriorityInput.value,
-        status: els.taskStatusInput.value
-      };
-      if (idx >= 0) {
-        appState.tasks[idx] = item;
-        logActivity(`${currentProfile.username} actualizó la tarea "${item.title}".`);
-      } else {
-        appState.tasks.unshift(item);
-        logActivity(`${currentProfile.username} creó la tarea "${item.title}".`);
-      }
-      closeTaskModal();
-      renderWorkspace();
-      await saveStateToSupabase();
-    });
-  }
-
-  // Actividad
-  if (els.openNewActivityModalBtn) els.openNewActivityModalBtn.addEventListener("click", () => openActivityModal(null));
-  if (els.closeActivityModalBtn) els.closeActivityModalBtn.addEventListener("click", closeActivityModal);
-  if (els.cancelActivityModalBtn) els.cancelActivityModalBtn.addEventListener("click", closeActivityModal);
-  if (els.activityForm) {
-    els.activityForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = els.activityIdInput.value || `actv-${Date.now()}`;
-      const idx = appState.activities.findIndex((a) => a.id === id);
-      const item = {
-        id,
-        title: els.activityTitleInput.value.trim(),
-        projectId: els.activityProjectInput.value,
-        assignee: els.activityAssigneeInput.value,
-        date: els.activityDateInput.value || TODAY_ISO,
-        status: els.activityStatusInput.value
-      };
-      if (idx >= 0) {
-        appState.activities[idx] = item;
-        logActivity(`${currentProfile.username} actualizó la actividad "${item.title}".`);
-      } else {
-        appState.activities.unshift(item);
-        logActivity(`${currentProfile.username} creó la actividad "${item.title}".`);
-      }
-      closeActivityModal();
-      renderWorkspace();
-      await saveStateToSupabase();
-    });
-  }
-
-  // Producción
-  if (els.openNewProductionModalBtn) els.openNewProductionModalBtn.addEventListener("click", () => openProductionModal(null));
-  if (els.closeProductionModalBtn) els.closeProductionModalBtn.addEventListener("click", closeProductionModal);
-  if (els.cancelProductionModalBtn) els.cancelProductionModalBtn.addEventListener("click", closeProductionModal);
-  if (els.productionForm) {
-    els.productionForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = els.productionIdInput.value || `prod-${Date.now()}`;
-      const idx = appState.productions.findIndex((p) => p.id === id);
-      const item = {
-        id,
-        title: els.productionTitleInput.value.trim(),
-        projectId: els.productionProjectInput.value,
-        assignee: els.productionAssigneeInput.value,
-        quantity: Number(els.productionQtyInput.value) || 0,
-        date: els.productionDateInput.value || TODAY_ISO,
-        status: els.productionStatusInput.value
-      };
-      if (idx >= 0) {
-        appState.productions[idx] = item;
-        logActivity(`${currentProfile.username} actualizó la producción "${item.title}".`);
-      } else {
-        appState.productions.unshift(item);
-        logActivity(`${currentProfile.username} registró la producción "${item.title}".`);
-      }
-      closeProductionModal();
-      renderWorkspace();
-      await saveStateToSupabase();
-    });
-  }
-
-  // Take Off
-  if (els.openNewTakeoffModalBtn) els.openNewTakeoffModalBtn.addEventListener("click", () => openTakeoffModal(null));
-  if (els.closeTakeoffModalBtn) els.closeTakeoffModalBtn.addEventListener("click", closeTakeoffModal);
-  if (els.cancelTakeoffModalBtn) els.cancelTakeoffModalBtn.addEventListener("click", closeTakeoffModal);
-  if (els.takeoffForm) {
-    els.takeoffForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const id = els.takeoffIdInput.value || `to-${Date.now()}`;
-      const idx = appState.takeoffs.findIndex((t) => t.id === id);
-      const item = {
-        id,
-        title: els.takeoffConceptInput.value.trim(),
-        projectId: els.takeoffProjectInput.value,
-        assignee: els.takeoffAssigneeInput.value,
-        quantity: Number(els.takeoffQtyInput.value) || 0,
-        unit: els.takeoffUnitInput.value.trim() || "und",
-        date: TODAY_ISO,
-        status: els.takeoffStatusInput.value
-      };
-      if (idx >= 0) {
-        appState.takeoffs[idx] = item;
-        logActivity(`${currentProfile.username} actualizó el Take Off "${item.title}".`);
-      } else {
-        appState.takeoffs.unshift(item);
-        logActivity(`${currentProfile.username} agregó el Take Off "${item.title}".`);
-      }
-      closeTakeoffModal();
-      renderWorkspace();
-      await saveStateToSupabase();
-    });
-  }
-}
-
-async function initAuthAndApp() {
-  bindEvents();
-  switchView("resumenView");
-
-  if (!supabaseClient) {
-    showLoginView();
-    showLoginError("No se cargó el SDK de Supabase.");
-    return;
-  }
-
-  try {
-    const { data, error } = await supabaseClient.auth.getSession();
-    if (!error && data?.session) {
-      currentSession = data.session;
-      currentProfile = resolveProfileFromUser(data.session.user);
-      showAppView();
-      await loadStateFromSupabase();
-      renderWorkspace();
-    } else {
-      showLoginView();
-    }
-  } catch (err) {
-    console.warn("Error verificando sesión inicial:", err);
-    showLoginView();
-  }
-
-  supabaseClient.auth.onAuthStateChange(async (_event, session) => {
-    if (session) {
-      currentSession = session;
-      currentProfile = resolveProfileFromUser(session.user);
-      showAppView();
-      await loadStateFromSupabase();
-      renderWorkspace();
-    } else {
-      currentSession = null;
-      showLoginView();
-    }
-  });
-}
-
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initAuthAndApp);
-} else {
-  initAuthAndApp();
-}
+  const query = String(els.searchWorkspace ? els.
