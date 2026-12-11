@@ -1,5 +1,5 @@
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "lhrdwgrhzmeumtzywhqq";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_cpZwwPc4HuhuxjIchTRlhA_-jVxe_ev";
 const TEAM5_STATE_ROW_ID = "main_workspace";
 
 const USER_ALIAS_TO_EMAIL = {
