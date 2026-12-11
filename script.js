@@ -203,7 +203,12 @@ function showToast(msg) {
 }
 
 function getCurrentUser() {
-  return state.currentUser || initialState.currentUser;
+  return state.currentUser || getStoredAuthUser() || {
+    id: "guest",
+    usuario: "invitado",
+    nombre: "Sin sesión",
+    rol: "Integrante"
+  };
 }
 
 function hasPermission(permKey) {
@@ -267,66 +272,6 @@ async function fetchSupabaseUsers(silent = true) {
   }
   saveState();
   return state.supabaseUsers;
-}
-
-async function openLogoutAndSwitchUserModal() {
-  if (supabaseClient?.auth) {
-    try {
-      await supabaseClient.auth.signOut();
-    } catch (_) {}
-  }
-
-  openModal(`
-    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-      <div>
-        <h3 class="text-base font-bold text-white">Cerrar sesión / Cambiar de usuario</h3>
-        <p class="text-xs text-slate-400">Selecciona uno de los usuarios disponibles en Supabase para continuar.</p>
-      </div>
-      <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
-    </div>
-    <div id="switchUserList" class="space-y-2 py-2">
-      <div class="text-xs text-slate-400">Cargando usuarios...</div>
-    </div>
-  `);
-
-  const users = await fetchSupabaseUsers(true);
-  const container = document.getElementById("switchUserList");
-  if (!container) return;
-
-  const list = users.length
-    ? users
-    : [initialState.currentUser, ...getAvailableUsers()];
-
-  container.innerHTML = list.map(u => {
-    const isCurrent = getCurrentUser().usuario === u.usuario;
-    return `
-      <div class="panel-2 p-3 flex items-center justify-between gap-3">
-        <div>
-          <div class="text-sm font-bold text-white">
-            ${escapeHtml(u.usuario)}
-            <span class="text-xs font-normal text-slate-400">(${escapeHtml(u.nombre)})</span>
-          </div>
-          <div class="text-xs text-sky-300 mt-0.5">Rol: <strong>${escapeHtml(u.rol || "Integrante")}</strong></div>
-        </div>
-        <button onclick='switchActiveUser(${JSON.stringify(u).replaceAll("'", "&#39;")})' class="px-3.5 py-1.5 rounded-lg ${isCurrent ? "bg-emerald-500 text-slate-950" : "bg-sky-500 hover:bg-sky-400 text-slate-950"} font-semibold text-xs">
-          ${isCurrent ? "Activo" : "Ingresar"}
-        </button>
-      </div>
-    `;
-  }).join("");
-}
-
-function switchActiveUser(userObj) {
-  state.currentUser = {
-    id: userObj.id,
-    usuario: userObj.usuario,
-    nombre: userObj.nombre,
-    rol: userObj.rol || "Integrante"
-  };
-  saveState();
-  closeModal();
-  renderWorkspace();
-  showToast(`Sesión activa: ${state.currentUser.usuario} (${state.currentUser.rol}).`);
 }
 
 async function assignUserRole(userId, newRole) {
@@ -1859,11 +1804,187 @@ document.getElementById("btnResetDemo").addEventListener("click", () => {
   showToast("Datos iniciales restaurados.");
 });
 
-document.getElementById("btnLogout")?.addEventListener("click", openLogoutAndSwitchUserModal);
+const AUTH_SESSION_KEY = "team5_auth_session_v1";
 
-renderSessionHeader();
-switchTab(state.activeTab || "proyectos");
-fetchSupabaseUsers(true).then(() => {
-  renderSessionHeader();
-  renderWorkspace();
+function getStoredAuthUser() {
+  try {
+    const raw = sessionStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.usuario) return parsed;
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function setStoredAuthUser(userObj) {
+  if (userObj && userObj.usuario) {
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
+      id: userObj.id,
+      usuario: userObj.usuario,
+      nombre: userObj.nombre || userObj.usuario,
+      rol: userObj.rol || "Integrante"
+    }));
+  } else {
+    sessionStorage.removeItem(AUTH_SESSION_KEY);
+  }
+}
+
+function applyAuthGuardUI() {
+  const loginScreen = document.getElementById("loginScreen");
+  const appShell = document.getElementById("appShell");
+  const activeAuth = getStoredAuthUser();
+
+  if (activeAuth && activeAuth.usuario) {
+    state.currentUser = {
+      id: activeAuth.id,
+      usuario: activeAuth.usuario,
+      nombre: activeAuth.nombre || activeAuth.usuario,
+      rol: activeAuth.rol || "Integrante"
+    };
+    if (loginScreen) loginScreen.classList.add("hidden");
+    if (appShell) appShell.classList.remove("hidden");
+    renderSessionHeader();
+    renderWorkspace();
+  } else {
+    state.currentUser = null;
+    if (appShell) appShell.classList.add("hidden");
+    if (loginScreen) loginScreen.classList.remove("hidden");
+    const uInp = document.getElementById("loginUsuario");
+    const pInp = document.getElementById("loginPassword");
+    const errEl = document.getElementById("loginErrorMsg");
+    if (uInp) uInp.value = "";
+    if (pInp) pInp.value = "";
+    if (errEl) errEl.textContent = "";
+  }
+}
+
+async function authenticateWithSupabase(usuarioInput, passwordInput) {
+  const cleanUser = String(usuarioInput || "").trim();
+  const cleanPass = String(passwordInput || "");
+
+  if (!cleanUser || !cleanPass) {
+    return { ok: false, message: "Debes ingresar tu usuario y contraseña." };
+  }
+
+  if (!supabaseClient) {
+    return {
+      ok: false,
+      message: "Configura SUPABASE_URL y SUPABASE_ANON_KEY en script.js para validar con Supabase."
+    };
+  }
+
+  // Consulta usuario y contraseña en la tabla `usuarios` de Supabase
+  const { data, error } = await supabaseClient
+    .from("usuarios")
+    .select("id, usuario, nombre, rol, activo, contrasena, password")
+    .ilike("usuario", cleanUser)
+    .limit(5);
+
+  if (error) {
+    console.error("Error al consultar credenciales en Supabase:", error.message);
+    return { ok: false, message: "No se pudo verificar el usuario en Supabase." };
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+  const matched = rows.find((r) => {
+    const isActive = r.activo === undefined || r.activo === null ? true : Boolean(r.activo);
+    const dbPass = r.contrasena ?? r.password ?? "";
+    return isActive && String(r.usuario || "").toLowerCase() === cleanUser.toLowerCase() && String(dbPass) === cleanPass;
+  });
+
+  if (matched) {
+    return {
+      ok: true,
+      user: {
+        id: matched.id,
+        usuario: matched.usuario,
+        nombre: matched.nombre || matched.usuario,
+        rol: matched.rol || "Integrante"
+      }
+    };
+  }
+
+  // Fallback opcional si usan Supabase Auth con email en el campo usuario
+  if (cleanUser.includes("@") && supabaseClient.auth?.signInWithPassword) {
+    const { data: authData, error: authErr } = await supabaseClient.auth.signInWithPassword({
+      email: cleanUser,
+      password: cleanPass
+    });
+    if (!authErr && authData?.user) {
+      return {
+        ok: true,
+        user: {
+          id: authData.user.id,
+          usuario: authData.user.email,
+          nombre: authData.user.user_metadata?.nombre || authData.user.email,
+          rol: authData.user.user_metadata?.rol || "Integrante"
+        }
+      };
+    }
+  }
+
+  return { ok: false, message: "Usuario o contraseña incorrectos." };
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const uInp = document.getElementById("loginUsuario");
+  const pInp = document.getElementById("loginPassword");
+  const errEl = document.getElementById("loginErrorMsg");
+  const btnEl = document.getElementById("btnLoginSubmit");
+
+  if (errEl) errEl.textContent = "";
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = "Verificando...";
+  }
+
+  const result = await authenticateWithSupabase(uInp?.value, pInp?.value);
+
+  if (btnEl) {
+    btnEl.disabled = false;
+    btnEl.textContent = "Ingresar al Espacio de Trabajo";
+  }
+
+  if (!result.ok) {
+    if (errEl) errEl.textContent = result.message;
+    return;
+  }
+
+  setStoredAuthUser(result.user);
+  state.currentUser = result.user;
+  saveState();
+  applyAuthGuardUI();
+  showToast(`Bienvenido, ${result.user.usuario} (${result.user.rol}).`);
+}
+
+async function logoutToLoginScreen() {
+  if (supabaseClient?.auth?.signOut) {
+    try {
+      await supabaseClient.auth.signOut();
+    } catch (_) {}
+  }
+
+  setStoredAuthUser(null);
+  state.currentUser = null;
+  localStorage.removeItem("activeUser");
+  closeModal();
+  applyAuthGuardUI();
+  showToast("Sesión cerrada. Ingresa usuario y contraseña.");
+}
+
+document.getElementById("btnLogout")?.addEventListener("click", logoutToLoginScreen);
+document.getElementById("loginForm")?.addEventListener("submit", handleLoginSubmit);
+
+document.querySelectorAll("#topNav .nav-btn").forEach(btn => {
+  btn.classList.toggle("active", btn.dataset.tab === (state.activeTab || "proyectos"));
 });
+
+applyAuthGuardUI();
+if (getStoredAuthUser()) {
+  fetchSupabaseUsers(true).then(() => {
+    applyAuthGuardUI();
+  });
+}
