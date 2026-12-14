@@ -2,7 +2,7 @@ const STORAGE_KEY = "team5_workspace_v5";
 
 // CONFIGURA AQUÍ TU PROYECTO DE SUPABASE
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
-// Pega aquí tu Publishable key COMPLETA desde Settings -> API Keys (en la captura aparece truncada al final)
+// Publishable key completa desde Settings -> API Keys
 const SUPABASE_ANON_KEY = "sb_publishable_cpZwwPc4HuhuxjIchTRlhA_-jVxe_ev";
 
 const supabaseClient =
@@ -198,6 +198,7 @@ function saveState() {
 
 function showToast(msg) {
   const el = document.getElementById("toast");
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(showToast._t);
@@ -270,6 +271,7 @@ async function fetchSupabaseUsers(silent = true) {
         nombre: match.nombre,
         rol: match.rol || "Integrante"
       };
+      setStoredAuthUser(state.currentUser);
     }
   }
   saveState();
@@ -330,6 +332,7 @@ function switchActiveUser(userObj) {
     nombre: userObj.nombre,
     rol: userObj.rol || "Integrante"
   };
+  setStoredAuthUser(state.currentUser);
   saveState();
   closeModal();
   renderWorkspace();
@@ -366,6 +369,7 @@ async function assignUserRole(userId, newRole) {
 
   if (state.currentUser && String(state.currentUser.id) === String(userId)) {
     state.currentUser.rol = newRole;
+    setStoredAuthUser(state.currentUser);
   }
 
   saveState();
@@ -465,6 +469,9 @@ function countUploadedExcels(prod) {
 }
 
 function renderSidebar() {
+  const gridEl = document.getElementById("spaceStatsGrid");
+  if (!gridEl) return;
+
   const totalProjects = state.projects.length;
   const allTasks = getAllProjectTasks();
   const activeTasks = allTasks.filter(({ task }) => task.status !== "Completado").length;
@@ -484,7 +491,7 @@ function renderSidebar() {
 
   window._sidebarActions = cards.map(c => c.action);
 
-  document.getElementById("spaceStatsGrid").innerHTML = cards.map((c, idx) => `
+  gridEl.innerHTML = cards.map((c, idx) => `
     <button onclick="window._sidebarActions[${idx}]()" class="panel-2 p-3 text-left hover:border-sky-500/60 transition">
       <div class="text-xs text-slate-400">${c.label}</div>
       <div class="text-2xl font-bold text-white mt-1">${c.value}</div>
@@ -492,13 +499,17 @@ function renderSidebar() {
   `).join("");
 
   const ownerSelect = document.getElementById("filterOwner");
-  const currentOwnerVal = state.filters.owner;
-  const users = getAvailableUsers();
-  ownerSelect.innerHTML = `<option value="ALL">Todo el equipo</option>` +
-    users.map(m => `<option value="${m.usuario}" ${currentOwnerVal === m.usuario ? "selected" : ""}>${m.usuario} (${m.nombre})</option>`).join("");
+  if (ownerSelect) {
+    const currentOwnerVal = state.filters.owner;
+    const users = getAvailableUsers();
+    ownerSelect.innerHTML = `<option value="ALL">Todo el equipo</option>` +
+      users.map(m => `<option value="${m.usuario}" ${currentOwnerVal === m.usuario ? "selected" : ""}>${m.usuario} (${m.nombre})</option>`).join("");
+  }
 
-  document.getElementById("filterStatus").value = state.filters.status;
-  document.getElementById("filterSearch").value = state.filters.search;
+  const filterStatusEl = document.getElementById("filterStatus");
+  const filterSearchEl = document.getElementById("filterSearch");
+  if (filterStatusEl) filterStatusEl.value = state.filters.status;
+  if (filterSearchEl) filterSearchEl.value = state.filters.search;
 }
 
 function switchTab(tab) {
@@ -513,6 +524,8 @@ function switchTab(tab) {
 function renderWorkspace() {
   renderSidebar();
   const container = document.getElementById("workspaceContent");
+  if (!container) return;
+
   switch (state.activeTab) {
     case "proyectos":
       container.innerHTML = renderProyectosView();
@@ -1355,13 +1368,16 @@ function jumpToProjectBlock(projectId, sectionId) {
 
 function openModal(html) {
   const backdrop = document.getElementById("modalBackdrop");
-  document.getElementById("modalCard").innerHTML = html;
+  const card = document.getElementById("modalCard");
+  if (!backdrop || !card) return;
+  card.innerHTML = html;
   backdrop.classList.remove("hidden");
   backdrop.classList.add("flex");
 }
 
 function closeModal() {
   const backdrop = document.getElementById("modalBackdrop");
+  if (!backdrop) return;
   backdrop.classList.add("hidden");
   backdrop.classList.remove("flex");
 }
@@ -1826,40 +1842,41 @@ document.querySelectorAll("#topNav .nav-btn").forEach(btn => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
 
-document.getElementById("filterStatus").addEventListener("change", (e) => {
+document.getElementById("filterStatus")?.addEventListener("change", (e) => {
   state.filters.status = e.target.value;
   saveState();
   renderWorkspace();
 });
 
-document.getElementById("filterOwner").addEventListener("change", (e) => {
+document.getElementById("filterOwner")?.addEventListener("change", (e) => {
   state.filters.owner = e.target.value;
   saveState();
   renderWorkspace();
 });
 
-document.getElementById("filterSearch").addEventListener("input", (e) => {
+document.getElementById("filterSearch")?.addEventListener("input", (e) => {
   state.filters.search = e.target.value;
   saveState();
   renderWorkspace();
 });
 
-document.getElementById("btnClearFilters").addEventListener("click", () => {
+document.getElementById("btnClearFilters")?.addEventListener("click", () => {
   state.filters = { status: "ALL", owner: "ALL", search: "" };
   saveState();
   renderWorkspace();
   showToast("Filtros limpiados.");
 });
 
-document.getElementById("btnSyncNow").addEventListener("click", async () => {
+document.getElementById("btnSyncNow")?.addEventListener("click", async () => {
   await fetchSupabaseUsers(false);
   saveState();
-  document.getElementById("syncTimestamp").textContent = "Sincronizado: " + new Date().toLocaleTimeString();
+  const syncEl = document.getElementById("syncTimestamp");
+  if (syncEl) syncEl.textContent = "Sincronizado: " + new Date().toLocaleTimeString();
   renderWorkspace();
   showToast("Usuarios y estado sincronizados.");
 });
 
-document.getElementById("btnResetDemo").addEventListener("click", () => {
+document.getElementById("btnResetDemo")?.addEventListener("click", () => {
   state = structuredClone(initialState);
   saveState();
   renderWorkspace();
@@ -1867,7 +1884,6 @@ document.getElementById("btnResetDemo").addEventListener("click", () => {
 });
 
 document.getElementById("btnLogout")?.addEventListener("click", logoutToLoginScreen);
-
 
 const AUTH_SESSION_KEY = "team5_auth_session_v1";
 
@@ -2006,29 +2022,6 @@ async function authenticateWithSupabase(usuarioInput, passwordInput) {
       rol: profile?.rol || authUser.user_metadata?.rol || "Integrante"
     }
   };
-}
-  
-
-  // Fallback opcional si usan Supabase Auth con email en el campo usuario
-  if (cleanUser.includes("@") && supabaseClient.auth?.signInWithPassword) {
-    const { data: authData, error: authErr } = await supabaseClient.auth.signInWithPassword({
-      email: cleanUser,
-      password: cleanPass
-    });
-    if (!authErr && authData?.user) {
-      return {
-        ok: true,
-        user: {
-          id: authData.user.id,
-          usuario: authData.user.email,
-          nombre: authData.user.user_metadata?.nombre || authData.user.email,
-          rol: authData.user.user_metadata?.rol || "Integrante"
-        }
-      };
-    }
-  }
-
-  return { ok: false, message: "Usuario o contraseña incorrectos." };
 }
 
 async function handleLoginSubmit(e) {
