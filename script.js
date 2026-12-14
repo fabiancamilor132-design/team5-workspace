@@ -1926,11 +1926,14 @@ function applyAuthGuardUI() {
 }
 
 async function authenticateWithSupabase(usuarioInput, passwordInput) {
-  const cleanEmail = String(usuarioInput || "").trim().toLowerCase();
+  const cleanUser = String(usuarioInput || "").trim().toLowerCase();
   const cleanPass = String(passwordInput || "");
 
-  if (!cleanEmail || !cleanPass) {
-    return { ok: false, message: "Debes ingresar tu correo y contraseña." };
+  if (!cleanUser || !cleanPass) {
+    return {
+      ok: false,
+      message: "Debes ingresar tu correo y contraseña."
+    };
   }
 
   if (!supabaseClient || !supabaseClient.auth?.signInWithPassword) {
@@ -1941,38 +1944,57 @@ async function authenticateWithSupabase(usuarioInput, passwordInput) {
   }
 
   const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({
-    email: cleanEmail,
+    email: cleanUser,
     password: cleanPass
   });
 
   if (authError || !authData?.user) {
     console.error("Error de Supabase Auth:", authError?.message || authError);
-    return { ok: false, message: "Correo o contraseña incorrectos." };
+    return {
+      ok: false,
+      message: "Correo o contraseña incorrectos."
+    };
   }
 
   const authUser = authData.user;
   let profile = null;
 
-  const { data: byId } = await supabaseClient
-    .from("usuarios")
-    .select("id, usuario, nombre, rol, activo")
-    .eq("id", authUser.id)
-    .maybeSingle();
-
-  if (byId) {
-    profile = byId;
-  } else {
-    const { data: byEmail } = await supabaseClient
+  try {
+    const { data: byId, error: idError } = await supabaseClient
       .from("usuarios")
       .select("id, usuario, nombre, rol, activo")
-      .ilike("usuario", cleanEmail)
+      .eq("id", authUser.id)
       .maybeSingle();
-    profile = byEmail || null;
+
+    if (idError) {
+      console.warn("Aviso al consultar perfil por id:", idError.message);
+    }
+
+    if (byId) {
+      profile = byId;
+    } else {
+      const { data: byEmail, error: emailError } = await supabaseClient
+        .from("usuarios")
+        .select("id, usuario, nombre, rol, activo")
+        .ilike("usuario", cleanUser)
+        .maybeSingle();
+
+      if (emailError) {
+        console.warn("Aviso al consultar perfil por usuario:", emailError.message);
+      }
+
+      profile = byEmail || null;
+    }
+  } catch (profileErr) {
+    console.warn("No se pudo leer el perfil en public.usuarios:", profileErr);
   }
 
   if (profile && profile.activo === false) {
     await supabaseClient.auth.signOut();
-    return { ok: false, message: "Este usuario está inactivo en el sistema." };
+    return {
+      ok: false,
+      message: "Este usuario está inactivo en el sistema."
+    };
   }
 
   return {
@@ -1985,7 +2007,6 @@ async function authenticateWithSupabase(usuarioInput, passwordInput) {
     }
   };
 }
-
   
 
   // Fallback opcional si usan Supabase Auth con email en el campo usuario
