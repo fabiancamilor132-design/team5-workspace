@@ -3,7 +3,7 @@ const STORAGE_KEY = "team5_workspace_v5";
 // CONFIGURA AQUÍ TU PROYECTO DE SUPABASE
 const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
 // Pega aquí tu Publishable key COMPLETA desde Settings -> API Keys (en la captura aparece truncada al final)
-const SUPABASE_ANON_KEY = "PEGA_AQUI_TU_PUBLISHABLE_KEY_COMPLETA";
+const SUPABASE_ANON_KEY = "sb_publishable_cpZwwPc4HuhuxjIchTRlhA_-jVxe_ev";
 
 const supabaseClient =
   window.supabase &&
