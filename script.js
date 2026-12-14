@@ -1,15 +1,17 @@
 const STORAGE_KEY = "team5_workspace_v5";
 
 // CONFIGURA AQUÍ TU PROYECTO DE SUPABASE
-const SUPABASE_URL = "TU_SUPABASE_URL";
-const SUPABASE_ANON_KEY = "TU_SUPABASE_ANON_KEY";
+const SUPABASE_URL = "https://lhrdwgrhzmeumtzywhqq.supabase.co";
+// Pega aquí tu Publishable key COMPLETA desde Settings -> API Keys (en la captura aparece truncada al final)
+const SUPABASE_ANON_KEY = "PEGA_AQUI_TU_PUBLISHABLE_KEY_COMPLETA";
 
 const supabaseClient =
   window.supabase &&
   SUPABASE_URL &&
   !SUPABASE_URL.startsWith("TU_") &&
   SUPABASE_ANON_KEY &&
-  !SUPABASE_ANON_KEY.startsWith("TU_")
+  !SUPABASE_ANON_KEY.startsWith("TU_") &&
+  !SUPABASE_ANON_KEY.startsWith("PEGA_AQUI_")
     ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
     : null;
 
@@ -272,6 +274,66 @@ async function fetchSupabaseUsers(silent = true) {
   }
   saveState();
   return state.supabaseUsers;
+}
+
+async function openLogoutAndSwitchUserModal() {
+  if (supabaseClient?.auth) {
+    try {
+      await supabaseClient.auth.signOut();
+    } catch (_) {}
+  }
+
+  openModal(`
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div>
+        <h3 class="text-base font-bold text-white">Cerrar sesión / Cambiar de usuario</h3>
+        <p class="text-xs text-slate-400">Selecciona uno de los usuarios disponibles en Supabase para continuar.</p>
+      </div>
+      <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+    </div>
+    <div id="switchUserList" class="space-y-2 py-2">
+      <div class="text-xs text-slate-400">Cargando usuarios...</div>
+    </div>
+  `);
+
+  const users = await fetchSupabaseUsers(true);
+  const container = document.getElementById("switchUserList");
+  if (!container) return;
+
+  const list = users.length
+    ? users
+    : [initialState.currentUser, ...getAvailableUsers()];
+
+  container.innerHTML = list.map(u => {
+    const isCurrent = getCurrentUser().usuario === u.usuario;
+    return `
+      <div class="panel-2 p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-sm font-bold text-white">
+            ${escapeHtml(u.usuario)}
+            <span class="text-xs font-normal text-slate-400">(${escapeHtml(u.nombre)})</span>
+          </div>
+          <div class="text-xs text-sky-300 mt-0.5">Rol: <strong>${escapeHtml(u.rol || "Integrante")}</strong></div>
+        </div>
+        <button onclick='switchActiveUser(${JSON.stringify(u).replaceAll("'", "&#39;")})' class="px-3.5 py-1.5 rounded-lg ${isCurrent ? "bg-emerald-500 text-slate-950" : "bg-sky-500 hover:bg-sky-400 text-slate-950"} font-semibold text-xs">
+          ${isCurrent ? "Activo" : "Ingresar"}
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+function switchActiveUser(userObj) {
+  state.currentUser = {
+    id: userObj.id,
+    usuario: userObj.usuario,
+    nombre: userObj.nombre,
+    rol: userObj.rol || "Integrante"
+  };
+  saveState();
+  closeModal();
+  renderWorkspace();
+  showToast(`Sesión activa: ${state.currentUser.usuario} (${state.currentUser.rol}).`);
 }
 
 async function assignUserRole(userId, newRole) {
@@ -1804,6 +1866,9 @@ document.getElementById("btnResetDemo").addEventListener("click", () => {
   showToast("Datos iniciales restaurados.");
 });
 
+document.getElementById("btnLogout")?.addEventListener("click", logoutToLoginScreen);
+
+
 const AUTH_SESSION_KEY = "team5_auth_session_v1";
 
 function getStoredAuthUser() {
@@ -1975,7 +2040,6 @@ async function logoutToLoginScreen() {
   showToast("Sesión cerrada. Ingresa usuario y contraseña.");
 }
 
-document.getElementById("btnLogout")?.addEventListener("click", logoutToLoginScreen);
 document.getElementById("loginForm")?.addEventListener("submit", handleLoginSubmit);
 
 document.querySelectorAll("#topNav .nav-btn").forEach(btn => {
