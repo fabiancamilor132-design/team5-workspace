@@ -1926,50 +1926,67 @@ function applyAuthGuardUI() {
 }
 
 async function authenticateWithSupabase(usuarioInput, passwordInput) {
-  const cleanUser = String(usuarioInput || "").trim();
+  const cleanEmail = String(usuarioInput || "").trim().toLowerCase();
   const cleanPass = String(passwordInput || "");
 
-  if (!cleanUser || !cleanPass) {
-    return { ok: false, message: "Debes ingresar tu usuario y contraseña." };
+  if (!cleanEmail || !cleanPass) {
+    return { ok: false, message: "Debes ingresar tu correo y contraseña." };
   }
 
-  if (!supabaseClient) {
+  if (!supabaseClient || !supabaseClient.auth?.signInWithPassword) {
     return {
       ok: false,
       message: "Configura SUPABASE_URL y SUPABASE_ANON_KEY en script.js para validar con Supabase."
     };
   }
 
-  // Consulta usuario y contraseña en la tabla `usuarios` de Supabase
-  const { data, error } = await supabaseClient
-    .from("usuarios")
-    .select("id, usuario, nombre, rol, activo, contrasena, password")
-    .ilike("usuario", cleanUser)
-    .limit(5);
-
-  if (error) {
-    console.error("Error al consultar credenciales en Supabase:", error.message);
-    return { ok: false, message: "No se pudo verificar el usuario en Supabase." };
-  }
-
-  const rows = Array.isArray(data) ? data : [];
-  const matched = rows.find((r) => {
-    const isActive = r.activo === undefined || r.activo === null ? true : Boolean(r.activo);
-    const dbPass = r.contrasena ?? r.password ?? "";
-    return isActive && String(r.usuario || "").toLowerCase() === cleanUser.toLowerCase() && String(dbPass) === cleanPass;
+  const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({
+    email: cleanEmail,
+    password: cleanPass
   });
 
-  if (matched) {
-    return {
-      ok: true,
-      user: {
-        id: matched.id,
-        usuario: matched.usuario,
-        nombre: matched.nombre || matched.usuario,
-        rol: matched.rol || "Integrante"
-      }
-    };
+  if (authError || !authData?.user) {
+    console.error("Error de Supabase Auth:", authError?.message || authError);
+    return { ok: false, message: "Correo o contraseña incorrectos." };
   }
+
+  const authUser = authData.user;
+  let profile = null;
+
+  const { data: byId } = await supabaseClient
+    .from("usuarios")
+    .select("id, usuario, nombre, rol, activo")
+    .eq("id", authUser.id)
+    .maybeSingle();
+
+  if (byId) {
+    profile = byId;
+  } else {
+    const { data: byEmail } = await supabaseClient
+      .from("usuarios")
+      .select("id, usuario, nombre, rol, activo")
+      .ilike("usuario", cleanEmail)
+      .maybeSingle();
+    profile = byEmail || null;
+  }
+
+  if (profile && profile.activo === false) {
+    await supabaseClient.auth.signOut();
+    return { ok: false, message: "Este usuario está inactivo en el sistema." };
+  }
+
+  return {
+    ok: true,
+    user: {
+      id: profile?.id || authUser.id,
+      usuario: profile?.usuario || authUser.email,
+      nombre: profile?.nombre || authUser.user_metadata?.nombre || authUser.email,
+      rol: profile?.rol || authUser.user_metadata?.rol || "Integrante"
+    }
+  };
+}
+
+  
 
   // Fallback opcional si usan Supabase Auth con email en el campo usuario
   if (cleanUser.includes("@") && supabaseClient.auth?.signInWithPassword) {
